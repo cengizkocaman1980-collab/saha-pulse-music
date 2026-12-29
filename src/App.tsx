@@ -15,6 +15,7 @@ import SleepTimerSheet from './components/SleepTimerSheet';
 import PlaylistsScreen from './components/PlaylistsScreen';
 import TrackRow from './components/TrackRow';
 import SettingsModal from './components/settings/SettingsModal';
+import SahaPulseLogo from './components/SahaPulseLogo';
 import type { Playlist, Track } from './lib/db';
 import { db } from './lib/db';
 import { formatTime } from './lib/format';
@@ -23,12 +24,13 @@ import { usePlayer } from './lib/usePlayer';
 import type { EqSettings } from './lib/equalizer';
 import type { SleepTimerMode } from './lib/usePlayer';
 import {
+  THEME_PRESETS,
   applyThemeToDocument,
-  cloneDefaultTheme,
+  createDefaultTheme,
   loadThemeSettings,
   saveThemeSettings,
 } from './lib/theme';
-import type { HslColor, ThemeChannelKey, ThemeSettings } from './lib/theme';
+import type { PresetId, ThemeSettings, TubeChannelKey } from './lib/theme';
 
 type Tab = 'kutuphane' | 'listeler';
 
@@ -66,26 +68,104 @@ export default function App() {
     saveThemeSettings(themeSettings);
   }, [themeSettings]);
 
-  const updateThemeColor = useCallback((key: ThemeChannelKey, color: HslColor) => {
+  const changeChannel = useCallback((key: TubeChannelKey, pos: number) => {
     setThemeSettings((prev) => {
-      if (prev.locked) return prev;
+      if (prev.masterLocked || prev.locks[key]) return prev;
       return {
         ...prev,
-        colors: { ...prev.colors, [key]: color },
+        presetId: 'custom',
+        activeChannel: key,
+        channels: { ...prev.channels, [key]: Math.min(1, Math.max(0, pos)) },
       };
     });
   }, []);
 
-  const toggleThemeLock = useCallback(() => {
-    setThemeSettings((prev) => ({ ...prev, locked: !prev.locked }));
+  const toggleChannelLock = useCallback((key: TubeChannelKey) => {
+    setThemeSettings((prev) => {
+      if (prev.masterLocked) return prev;
+      const isCurrentlyOpen = prev.activeChannel === key && !prev.locks[key];
+      if (isCurrentlyOpen) {
+        return {
+          ...prev,
+          locks: { ...prev.locks, [key]: true },
+        };
+      }
+      return {
+        ...prev,
+        activeChannel: key,
+        locks: { ...prev.locks, [key]: false },
+      };
+    });
   }, []);
 
-  const toggleTheme3d = useCallback(() => {
-    setThemeSettings((prev) => ({ ...prev, style3d: !prev.style3d }));
+  const selectChannel = useCallback((key: TubeChannelKey) => {
+    setThemeSettings((prev) => {
+      if (prev.masterLocked) return prev;
+      return {
+        ...prev,
+        activeChannel: key,
+        locks: { ...prev.locks, [key]: false },
+      };
+    });
   }, []);
+
+  const toggleMasterLock = useCallback(() => {
+    setThemeSettings((prev) => ({ ...prev, masterLocked: !prev.masterLocked }));
+  }, []);
+
+  const changeMenuBg = useCallback((pos: number) => {
+    setThemeSettings((prev) => {
+      if (prev.masterLocked || prev.menuBgLocked) return prev;
+      return {
+        ...prev,
+        presetId: 'custom',
+        menuBg: Math.min(1, Math.max(0, pos)),
+      };
+    });
+  }, []);
+
+  const toggleMenuBgLock = useCallback(() => {
+    setThemeSettings((prev) => {
+      if (prev.masterLocked) return prev;
+      return { ...prev, menuBgLocked: !prev.menuBgLocked };
+    });
+  }, []);
+
+  const applyPreset = useCallback((presetId: PresetId) => {
+    const preset = THEME_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setThemeSettings((prev) => {
+      if (prev.masterLocked) return prev;
+      return {
+        ...prev,
+        presetId: preset.id,
+        channels: { ...preset.channels },
+        menuBg: preset.menuBg,
+      };
+    });
+  }, []);
+
+  const stepActiveChannel = useCallback((delta: number) => {
+    setThemeSettings((prev) => {
+      const key = prev.activeChannel;
+      if (prev.masterLocked || prev.locks[key]) return prev;
+      const next = Math.min(1, Math.max(0, Number((prev.channels[key] + delta).toFixed(4))));
+      return {
+        ...prev,
+        presetId: 'custom',
+        channels: { ...prev.channels, [key]: next },
+      };
+    });
+  }, []);
+
+  const saveTheme = useCallback(() => {
+    saveThemeSettings(themeSettings);
+  }, [themeSettings]);
 
   const resetTheme = useCallback(() => {
-    setThemeSettings(cloneDefaultTheme());
+    const next = createDefaultTheme();
+    setThemeSettings(next);
+    saveThemeSettings(next);
   }, []);
 
   const refreshArtwork = useCallback((ids: string[]) => {
@@ -294,7 +374,8 @@ export default function App() {
     <div
       className="flex h-dvh flex-col antialiased"
       style={{
-        backgroundColor: 'var(--theme-bg)',
+        background:
+          'radial-gradient(circle at 50% 0%, var(--theme-bg-top) 0%, var(--theme-bg) 56%, #020408 100%)',
         color: 'var(--theme-text)',
       }}
     >
@@ -309,58 +390,47 @@ export default function App() {
 
       {tab === 'kutuphane' ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <header
-            className="tactile-topbar border-b px-4 pb-3 pt-4"
-            style={{
-              backgroundColor: 'var(--theme-topbar)',
-              borderColor: 'var(--theme-border)',
-            }}
-          >
+          <header className="glass-3d-topbar px-3.5 pb-3 pt-3.5 sm:px-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                {view.kind !== 'all' && (
-                  <button
-                    onClick={() => setView({ kind: 'all' })}
-                    className="rounded-full p-1.5 transition-colors active:opacity-75"
-                    style={{ color: 'var(--theme-inactive)' }}
-                    aria-label="Geri"
-                  >
-                    <X size={20} />
-                  </button>
+                {view.kind !== 'all' ? (
+                  <>
+                    <button
+                      onClick={() => setView({ kind: 'all' })}
+                      className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                      aria-label="Geri"
+                    >
+                      <X size={19} />
+                    </button>
+                    <h1
+                      className="truncate text-xl font-extrabold"
+                      style={{ color: 'var(--theme-topbar-text)' }}
+                    >
+                      {screenTitle}
+                    </h1>
+                  </>
+                ) : (
+                  <SahaPulseLogo variant="header" />
                 )}
-                <h1
-                  className="truncate text-2xl font-bold"
-                  style={{ color: 'var(--theme-topbar-text)' }}
-                >
-                  {screenTitle}
-                </h1>
               </div>
               <div className="flex flex-shrink-0 items-center gap-2">
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="tactile-btn flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold active:scale-95 disabled:opacity-50"
-                  style={{
-                    backgroundColor: 'var(--theme-active)',
-                    color: 'var(--theme-active-contrast)',
-                  }}
+                  className="glass-3d-btn glass-3d-btn-active flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold disabled:opacity-50 sm:text-sm"
                 >
                   {uploading ? (
-                    <Music2 size={16} className="animate-spin" />
+                    <Music2 size={15} className="animate-spin" />
                   ) : (
-                    <Upload size={16} />
+                    <Upload size={15} />
                   )}
                   Müzik Ekle
                 </button>
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="tactile-btn flex h-10 w-10 items-center justify-center rounded-full border active:scale-95"
-                  style={{
-                    backgroundColor: 'var(--theme-surface)',
-                    borderColor: 'var(--theme-border)',
-                    color: 'var(--theme-topbar-text)',
-                  }}
+                  className="glass-3d-btn flex h-[42px] w-[42px] items-center justify-center rounded-full"
+                  style={{ color: 'var(--theme-topbar-text)' }}
                   aria-label="Ayarlar"
                   title="Ayarlar"
                 >
@@ -380,23 +450,15 @@ export default function App() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Şarkı, sanatçı, albüm ara"
-                  className="tactile-inset w-full rounded-full border py-2 pl-9 pr-3 text-sm outline-none focus:ring-1 focus:ring-[var(--theme-active)]"
-                  style={{
-                    backgroundColor: 'var(--theme-surface)',
-                    borderColor: 'var(--theme-border)',
-                    color: 'var(--theme-text)',
-                  }}
+                  className="glass-3d-inset w-full rounded-full py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-1 focus:ring-[var(--theme-active)]"
+                  style={{ color: 'var(--theme-text)' }}
                 />
               </div>
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as typeof sort)}
-                className="tactile-btn rounded-full border px-3 text-xs outline-none"
-                style={{
-                  backgroundColor: 'var(--theme-surface)',
-                  borderColor: 'var(--theme-border)',
-                  color: 'var(--theme-text)',
-                }}
+                className="glass-3d-btn rounded-full px-3 text-xs font-semibold outline-none"
+                style={{ color: 'var(--theme-text)' }}
                 aria-label="Sıralama"
               >
                 <option value="eklenen">Eklenme</option>
@@ -408,12 +470,13 @@ export default function App() {
           </header>
 
           {uploadError && (
-            <p className="mx-4 mt-2 rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+            <p className="glass-3d-card mx-4 mt-2.5 rounded-xl px-3 py-2 text-xs text-rose-300">
               {uploadError}
             </p>
           )}
 
-          <div className="mt-2.5 flex gap-2 px-4 pb-1.5">
+          {/* 3D Glossy Filter Tabs */}
+          <div className="mt-3 flex gap-2 px-4 pb-2">
             {[
               { label: 'Tümü', active: view.kind === 'all', onClick: () => setView({ kind: 'all' }) },
               { label: 'Favoriler', active: view.kind === 'favorites', onClick: () => setView({ kind: 'favorites' }) },
@@ -422,38 +485,28 @@ export default function App() {
               <button
                 key={chip.label}
                 onClick={chip.onClick}
-                className="tactile-btn rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95"
-                style={{
-                  backgroundColor: chip.active
-                    ? 'var(--theme-active)'
-                    : 'var(--theme-surface)',
-                  borderColor: chip.active
-                    ? 'var(--theme-active)'
-                    : 'var(--theme-border)',
-                  color: chip.active
-                    ? 'var(--theme-active-contrast)'
-                    : 'var(--theme-inactive)',
-                }}
+                className={`glass-3d-btn min-h-[38px] whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold ${
+                  chip.active ? 'glass-3d-btn-active' : ''
+                }`}
+                style={
+                  chip.active
+                    ? undefined
+                    : { color: 'var(--theme-inactive)' }
+                }
               >
                 {chip.label}
               </button>
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto pb-40">
+          <div className="flex-1 overflow-y-auto px-2 pb-44 sm:px-3">
             {tracks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-4 px-8 pt-20 text-center">
-                <div
-                  className="tactile-card flex h-20 w-20 items-center justify-center rounded-full border"
-                  style={{
-                    backgroundColor: 'var(--theme-surface)',
-                    borderColor: 'var(--theme-border)',
-                  }}
-                >
-                  <Music2 size={36} style={{ color: 'var(--theme-active-bright)' }} />
+              <div className="flex flex-col items-center justify-center gap-4 px-8 pt-16 text-center">
+                <div className="glass-3d-card flex h-24 w-24 items-center justify-center rounded-3xl">
+                  <Music2 size={42} style={{ color: 'var(--theme-active-bright)' }} />
                 </div>
                 <div>
-                  <p className="font-semibold" style={{ color: 'var(--theme-text)' }}>
+                  <p className="text-base font-bold" style={{ color: 'var(--theme-text)' }}>
                     Kitaplığın boş
                   </p>
                   <p className="mt-1 text-sm" style={{ color: 'var(--theme-text-muted)' }}>
@@ -565,9 +618,15 @@ export default function App() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         themeSettings={themeSettings}
-        onUpdateColor={updateThemeColor}
-        onToggleLock={toggleThemeLock}
-        onToggle3d={toggleTheme3d}
+        onChangeChannel={changeChannel}
+        onToggleChannelLock={toggleChannelLock}
+        onSelectChannel={selectChannel}
+        onToggleMasterLock={toggleMasterLock}
+        onChangeMenuBg={changeMenuBg}
+        onToggleMenuBgLock={toggleMenuBgLock}
+        onApplyPreset={applyPreset}
+        onStepActiveChannel={stepActiveChannel}
+        onSaveTheme={saveTheme}
         onResetTheme={resetTheme}
         onOpenEqualizer={() => setEqOpen(true)}
         onOpenSleepTimer={() => setSleepOpen(true)}
@@ -575,58 +634,56 @@ export default function App() {
         playlistCount={playlists.length}
       />
 
-      {/* Bottom navigation */}
+      {/* 3D Metallic Bottom Navigation */}
       <nav
-        className="tactile-card fixed inset-x-0 bottom-0 z-30 flex border-t backdrop-blur-lg"
+        className="glass-3d-topbar fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t px-4 py-2 backdrop-blur-lg"
         style={{
-          backgroundColor: 'var(--theme-surface-glass)',
-          borderColor: 'var(--theme-border)',
+          borderTopColor: 'var(--theme-border-strong)',
+          borderBottom: 'none',
         }}
       >
         {[
           { id: 'kutuphane' as Tab, label: 'Kitaplık', Icon: Library },
           { id: 'listeler' as Tab, label: 'Listeler', Icon: ListMusic },
-        ].map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium transition-colors"
-            style={{
-              color:
-                tab === id
-                  ? 'var(--theme-active-bright)'
-                  : 'var(--theme-inactive)',
-            }}
-          >
-            <Icon size={22} />
-            {label}
-          </button>
-        ))}
+        ].map(({ id, label, Icon }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`glass-3d-btn flex flex-1 items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-bold ${
+                active ? 'glass-3d-btn-active' : ''
+              }`}
+              style={active ? undefined : { color: 'var(--theme-inactive)' }}
+            >
+              <Icon size={18} />
+              {label}
+            </button>
+          );
+        })}
       </nav>
 
       {/* Add to playlist sheet */}
       {addToPlaylistTrack && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={() => setAddToPlaylistTrack(null)}>
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-sm"
+          onClick={() => setAddToPlaylistTrack(null)}
+        >
           <div
-            className="tactile-card w-full rounded-t-3xl border-t p-5 pb-10"
-            style={{
-              backgroundColor: 'var(--theme-surface)',
-              borderColor: 'var(--theme-border)',
-            }}
+            className="glass-3d-card w-full rounded-t-3xl p-5 pb-10"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center gap-3">
               <ListPlus size={20} style={{ color: 'var(--theme-active-bright)' }} />
-              <p className="font-semibold" style={{ color: 'var(--theme-text)' }}>
+              <p className="font-bold" style={{ color: 'var(--theme-text)' }}>
                 Oynatma listesine ekle
               </p>
               <button
                 onClick={() => setAddToPlaylistTrack(null)}
-                className="ml-auto rounded-full p-1 active:opacity-75"
-                style={{ color: 'var(--theme-inactive)' }}
+                className="glass-3d-btn ml-auto flex h-9 w-9 items-center justify-center rounded-xl text-white"
                 aria-label="Kapat"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
             {playlists.length === 0 ? (
@@ -634,7 +691,7 @@ export default function App() {
                 Önce Listeler sekmesinden bir oynatma listesi oluştur.
               </p>
             ) : (
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-2">
                 {playlists.map((pl) => (
                   <button
                     key={pl.id}
@@ -642,8 +699,7 @@ export default function App() {
                       void addTrackToPlaylist(pl.id, addToPlaylistTrack.id);
                       setAddToPlaylistTrack(null);
                     }}
-                    className="rounded-lg px-3 py-3 text-left text-sm transition-colors active:opacity-80"
-                    style={{ color: 'var(--theme-text)' }}
+                    className="glass-3d-btn rounded-xl px-4 py-3 text-left text-sm font-semibold text-white"
                   >
                     {pl.name}
                     <span style={{ color: 'var(--theme-text-muted)' }}>

@@ -1,224 +1,322 @@
-export type ThemeChannelKey =
-  | 'bg'
-  | 'surface'
-  | 'topbar'
-  | 'active'
-  | 'inactive'
-  | 'text';
+export type TubeChannelKey =
+  | 'aktif'
+  | 'pasif'
+  | 'cerceve'
+  | 'fon'
+  | 'logoF'
+  | 'logoR';
 
-export interface HslColor {
-  h: number; // 0..360
-  s: number; // 0..100
-  l: number; // 0..100
-}
+export type PresetId = 'klasik' | 'karbon' | 'saha' | 'buzcam';
 
-export type ThemeColors = Record<ThemeChannelKey, HslColor>;
-
-export interface ThemeSettings {
-  colors: ThemeColors;
-  locked: boolean;
-  style3d: boolean;
-}
-
-export interface ThemeChannelDef {
-  key: ThemeChannelKey;
-  shortLabel: string;
+export interface TubeChannelDef {
+  key: TubeChannelKey;
   label: string;
+  cssVar: string;
   description: string;
 }
 
-export const THEME_STORAGE_KEY = 'muzik_calar_theme_v1';
+export interface ThemePreset {
+  id: PresetId;
+  label: string;
+  dotColor: string;
+  channels: Record<TubeChannelKey, number>; // 0 (top) .. 1 (bottom)
+  menuBg: number; // 0 (left) .. 1 (right)
+  hexOverrides?: Partial<Record<TubeChannelKey | 'menuBg', string>>;
+}
 
-export const THEME_CHANNELS: ThemeChannelDef[] = [
+export interface ThemeSettings {
+  presetId: PresetId | 'custom';
+  channels: Record<TubeChannelKey, number>; // 0..1 tube positions
+  locks: Record<TubeChannelKey, boolean>; // true = locked/passive, false = unlocked
+  activeChannel: TubeChannelKey; // currently highlighted neon-green tube
+  masterLocked: boolean; // master "Tema Kilidi"
+  menuBg: number; // 0..1 horizontal M.Fonu slider position
+  menuBgLocked: boolean;
+}
+
+export const THEME_STORAGE_KEY = 'saha_pulse_theme_v2';
+
+export const TUBE_CHANNELS: TubeChannelDef[] = [
   {
-    key: 'bg',
-    shortLabel: 'Arka Plan',
-    label: 'Arka Plan (Ana Fon)',
-    description: 'Uygulamanın ana zemin rengi',
-  },
-  {
-    key: 'surface',
-    shortLabel: 'Çerçeve',
-    label: 'Çerçeve / Kartlar',
-    description: 'Kutu, panel, oynatıcı ve kenarlıklar',
-  },
-  {
-    key: 'topbar',
-    shortLabel: 'Üst Bar',
-    label: 'Logo / Üst Bar Fonu',
-    description: 'Üst başlık çubuğu arka planı',
-  },
-  {
-    key: 'active',
-    shortLabel: 'Aktif',
+    key: 'aktif',
     label: 'Aktif',
-    description: 'Seçili butonlar, oynatma çubuğu ve vurgular',
+    cssVar: '--color-aktif',
+    description: 'Seçili buton ve vurgu rengi',
   },
   {
-    key: 'inactive',
-    shortLabel: 'Pasif',
+    key: 'pasif',
     label: 'Pasif',
-    description: 'Seçili olmayan buton ve ikonlar',
+    cssVar: '--color-pasif',
+    description: 'Seçili olmayan buton ve ikon rengi',
   },
   {
-    key: 'text',
-    shortLabel: 'Yazı',
-    label: 'Yazı / İkon',
-    description: 'Ana metin ve başlık rengi',
+    key: 'cerceve',
+    label: 'Çerçeve',
+    cssVar: '--color-cerceve',
+    description: 'Kart ve kenarlık rengi',
+  },
+  {
+    key: 'fon',
+    label: 'Fon',
+    cssVar: '--color-fon',
+    description: 'Uygulama ana arka plan rengi',
+  },
+  {
+    key: 'logoF',
+    label: 'Logo F.',
+    cssVar: '--color-logo-f',
+    description: 'Logo zemin rengi',
+  },
+  {
+    key: 'logoR',
+    label: 'Logo R.',
+    cssVar: '--color-logo-r',
+    description: 'Logo yazı ve yıldırım parlama rengi',
   },
 ];
 
-export const DEFAULT_THEME_SETTINGS: ThemeSettings = {
-  colors: {
-    bg: { h: 0, s: 0, l: 4 }, // #0a0a0a
-    surface: { h: 0, s: 0, l: 9 }, // #171717
-    topbar: { h: 0, s: 0, l: 7 }, // #121212
-    active: { h: 160, s: 84, l: 39 }, // #10b981
-    inactive: { h: 0, s: 0, l: 45 }, // #737373
-    text: { h: 0, s: 0, l: 98 }, // #fafafa
-  },
-  locked: false,
-  style3d: false,
-};
+// Vertical tube spectrum: red -> orange -> yellow -> green -> cyan -> blue -> violet -> pink -> bright white-metallic
+export const TUBE_SPECTRUM_GRADIENT =
+  'linear-gradient(to bottom, #ff1e1e 0%, #ff7b00 12%, #ffe600 24%, #22e54f 36%, #00e5ff 49%, #2563eb 62%, #8b2cf5 73%, #f43f9e 83%, #d8e4f2 93%, #ffffff 100%)';
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
+export const MENU_FONU_GRADIENT =
+  'linear-gradient(to right, #1e293b 0%, #ff2a2a 14%, #ff8c00 26%, #ffe600 38%, #22e54f 50%, #00e5ff 62%, #2563eb 74%, #9333ea 85%, #f43f9e 93%, #f8fafc 100%)';
+
+interface ColorStop {
+  pos: number;
+  rgb: [number, number, number];
 }
 
-export function hslToRgb({ h, s, l }: HslColor): [number, number, number] {
-  const hh = ((h % 360) + 360) % 360;
-  const ss = clamp(s, 0, 100) / 100;
-  const ll = clamp(l, 0, 100) / 100;
+const SPECTRUM_STOPS: ColorStop[] = [
+  { pos: 0.0, rgb: [255, 30, 30] }, // red
+  { pos: 0.12, rgb: [255, 123, 0] }, // orange
+  { pos: 0.24, rgb: [255, 230, 0] }, // yellow
+  { pos: 0.36, rgb: [34, 229, 79] }, // green
+  { pos: 0.49, rgb: [0, 229, 255] }, // cyan
+  { pos: 0.62, rgb: [37, 99, 235] }, // blue
+  { pos: 0.73, rgb: [139, 44, 245] }, // violet
+  { pos: 0.83, rgb: [244, 63, 158] }, // pink
+  { pos: 0.93, rgb: [216, 228, 242] }, // ice-silver
+  { pos: 1.0, rgb: [255, 255, 255] }, // white-metallic
+];
 
-  const c = (1 - Math.abs(2 * ll - 1)) * ss;
-  const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
-  const m = ll - c / 2;
+const MENU_STOPS: ColorStop[] = [
+  { pos: 0.0, rgb: [30, 41, 59] }, // dark slate
+  { pos: 0.14, rgb: [255, 42, 42] },
+  { pos: 0.26, rgb: [255, 140, 0] },
+  { pos: 0.38, rgb: [255, 230, 0] },
+  { pos: 0.5, rgb: [34, 229, 79] },
+  { pos: 0.62, rgb: [0, 229, 255] },
+  { pos: 0.74, rgb: [37, 99, 235] },
+  { pos: 0.85, rgb: [147, 51, 234] },
+  { pos: 0.93, rgb: [244, 63, 158] },
+  { pos: 1.0, rgb: [248, 250, 252] },
+];
 
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  if (hh < 60) {
-    r = c;
-    g = x;
-  } else if (hh < 120) {
-    r = x;
-    g = c;
-  } else if (hh < 180) {
-    g = c;
-    b = x;
-  } else if (hh < 240) {
-    g = x;
-    b = c;
-  } else if (hh < 300) {
-    r = x;
-    b = c;
-  } else {
-    r = c;
-    b = x;
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v));
+}
+
+function sampleStops(stops: ColorStop[], position: number): [number, number, number] {
+  const p = clamp(position, 0, 1);
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (p >= a.pos && p <= b.pos) {
+      const t = (p - a.pos) / (b.pos - a.pos || 1);
+      return [
+        Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t),
+        Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t),
+        Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t),
+      ];
+    }
   }
-
-  return [
-    Math.round((r + m) * 255),
-    Math.round((g + m) * 255),
-    Math.round((b + m) * 255),
-  ];
+  return stops[stops.length - 1].rgb;
 }
 
-export function rgbToHex(r: number, g: number, b: number): string {
-  const toHex = (n: number) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0');
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+export function rgbToHex([r, g, b]: [number, number, number]): string {
+  const h = (n: number) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
 }
 
-export function hslToHex(color: HslColor): string {
-  const [r, g, b] = hslToRgb(color);
-  return rgbToHex(r, g, b);
-}
-
-export function rgbToRgba(rgb: [number, number, number], alpha: number): string {
-  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${clamp(alpha, 0, 1)})`;
-}
-
-function relativeLuminance([r, g, b]: [number, number, number]): number {
-  const linear = [r, g, b].map((channel) => {
-    const c = channel / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-}
-
-function getContrastHex(rgb: [number, number, number]): string {
-  return relativeLuminance(rgb) > 0.45 ? '#0a0a0a' : '#ffffff';
+export function rgba([r, g, b]: [number, number, number], a: number): string {
+  return `rgba(${r}, ${g}, ${b}, ${clamp(a, 0, 1)})`;
 }
 
 function mixRgb(
   a: [number, number, number],
   b: [number, number, number],
-  ratio: number
+  t: number
 ): [number, number, number] {
-  const t = clamp(ratio, 0, 1);
+  const k = clamp(t, 0, 1);
   return [
-    Math.round(a[0] + (b[0] - a[0]) * t),
-    Math.round(a[1] + (b[1] - a[1]) * t),
-    Math.round(a[2] + (b[2] - a[2]) * t),
+    Math.round(a[0] + (b[0] - a[0]) * k),
+    Math.round(a[1] + (b[1] - a[1]) * k),
+    Math.round(a[2] + (b[2] - a[2]) * k),
   ];
 }
 
-function isValidHsl(value: unknown): value is HslColor {
-  if (!value || typeof value !== 'object') return false;
-  const v = value as Record<string, unknown>;
-  return (
-    typeof v.h === 'number' &&
-    Number.isFinite(v.h) &&
-    typeof v.s === 'number' &&
-    Number.isFinite(v.s) &&
-    typeof v.l === 'number' &&
-    Number.isFinite(v.l)
-  );
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const lin = [r, g, b].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 }
 
-export function cloneDefaultTheme(): ThemeSettings {
-  return {
-    colors: {
-      bg: { ...DEFAULT_THEME_SETTINGS.colors.bg },
-      surface: { ...DEFAULT_THEME_SETTINGS.colors.surface },
-      topbar: { ...DEFAULT_THEME_SETTINGS.colors.topbar },
-      active: { ...DEFAULT_THEME_SETTINGS.colors.active },
-      inactive: { ...DEFAULT_THEME_SETTINGS.colors.inactive },
-      text: { ...DEFAULT_THEME_SETTINGS.colors.text },
+function getContrastHex(rgb: [number, number, number]): string {
+  return relativeLuminance(rgb) > 0.45 ? '#071019' : '#f8fbff';
+}
+
+export function getTubeRawRgb(pos: number): [number, number, number] {
+  return sampleStops(SPECTRUM_STOPS, pos);
+}
+
+export function getMenuRawRgb(pos: number): [number, number, number] {
+  return sampleStops(MENU_STOPS, pos);
+}
+
+export function getChannelDisplayHex(key: TubeChannelKey, pos: number): string {
+  const rgb = getTubeRawRgb(pos);
+  if (key === 'fon') {
+    return rgbToHex(pos > 0.88 ? mixRgb([14, 19, 28], rgb, 0.35) : mixRgb([6, 9, 14], rgb, 0.16));
+  }
+  if (key === 'logoF') {
+    return rgbToHex(pos > 0.88 ? mixRgb([18, 25, 36], rgb, 0.3) : mixRgb([4, 7, 13], rgb, 0.24));
+  }
+  if (key === 'cerceve') {
+    return rgbToHex(mixRgb([18, 23, 33], rgb, 0.28));
+  }
+  return rgbToHex(rgb);
+}
+
+export const THEME_PRESETS: ThemePreset[] = [
+  {
+    id: 'klasik',
+    label: 'Klasik',
+    dotColor: '#f97316',
+    channels: {
+      aktif: 0.11, // vibrant amber/orange
+      pasif: 0.9, // cool silver-white
+      cerceve: 0.13, // warm bronze/orange frame
+      fon: 0.1, // deep warm obsidian
+      logoF: 0.56, // deep midnight blue
+      logoR: 0.49, // neon cyan pulse
     },
-    locked: DEFAULT_THEME_SETTINGS.locked,
-    style3d: DEFAULT_THEME_SETTINGS.style3d,
+    menuBg: 0.12,
+  },
+  {
+    id: 'karbon',
+    label: 'Karbon',
+    dotColor: '#00e5ff',
+    channels: {
+      aktif: 0.49, // ice cyan
+      pasif: 0.91, // metallic silver
+      cerceve: 0.55, // steel blue-cyan frame
+      fon: 0.58, // dark carbon slate
+      logoF: 0.6, // dark metallic navy
+      logoR: 0.49, // bright neon cyan SP + lightning
+    },
+    menuBg: 0.0,
+  },
+  {
+    id: 'saha',
+    label: 'Saha',
+    dotColor: '#fb923c',
+    channels: {
+      aktif: 0.14, // bright orange
+      pasif: 0.89, // cool silver
+      cerceve: 0.48, // cyan-rimmed contrast frame
+      fon: 0.62, // deep navy blue canvas
+      logoF: 0.63, // dark royal slate
+      logoR: 0.18, // warm gold-orange pulse
+    },
+    menuBg: 0.68,
+  },
+  {
+    id: 'buzcam',
+    label: 'Buz Cam',
+    dotColor: '#3b82f6',
+    channels: {
+      aktif: 0.55, // electric sky blue
+      pasif: 0.93, // frosty ice silver
+      cerceve: 0.52, // glacier cyan frame
+      fon: 0.54, // deep ice-blue glass base
+      logoF: 0.59, // deep sapphire glass
+      logoR: 0.5, // luminous ice-cyan glow
+    },
+    menuBg: 0.62,
+  },
+];
+
+export function createDefaultTheme(): ThemeSettings {
+  const karbon = THEME_PRESETS.find((p) => p.id === 'karbon')!;
+  return {
+    presetId: 'karbon',
+    channels: { ...karbon.channels },
+    locks: {
+      aktif: false,
+      pasif: true,
+      cerceve: true,
+      fon: true,
+      logoF: true,
+      logoR: true,
+    },
+    activeChannel: 'aktif',
+    masterLocked: false,
+    menuBg: karbon.menuBg,
+    menuBgLocked: false,
   };
 }
 
 export function loadThemeSettings(): ThemeSettings {
   try {
     const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (!raw) return cloneDefaultTheme();
+    if (!raw) return createDefaultTheme();
     const parsed = JSON.parse(raw) as Partial<ThemeSettings>;
-    const defaults = cloneDefaultTheme();
+    const defaults = createDefaultTheme();
 
-    const colors = { ...defaults.colors };
-    if (parsed.colors && typeof parsed.colors === 'object') {
-      for (const def of THEME_CHANNELS) {
-        const candidate = parsed.colors[def.key];
-        if (isValidHsl(candidate)) {
-          colors[def.key] = {
-            h: clamp(Math.round(candidate.h), 0, 360),
-            s: clamp(Math.round(candidate.s), 0, 100),
-            l: clamp(Math.round(candidate.l), 0, 100),
-          };
-        }
+    const channels = { ...defaults.channels };
+    const locks = { ...defaults.locks };
+
+    for (const def of TUBE_CHANNELS) {
+      const val = parsed.channels?.[def.key];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        channels[def.key] = clamp(val, 0, 1);
+      }
+      const lockVal = parsed.locks?.[def.key];
+      if (typeof lockVal === 'boolean') {
+        locks[def.key] = lockVal;
       }
     }
 
+    const activeChannel =
+      TUBE_CHANNELS.some((d) => d.key === parsed.activeChannel) && parsed.activeChannel
+        ? parsed.activeChannel
+        : defaults.activeChannel;
+
+    const validPresets = new Set<string>(['klasik', 'karbon', 'saha', 'buzcam', 'custom']);
+    const presetId =
+      typeof parsed.presetId === 'string' && validPresets.has(parsed.presetId)
+        ? (parsed.presetId as ThemeSettings['presetId'])
+        : 'custom';
+
     return {
-      colors,
-      locked: typeof parsed.locked === 'boolean' ? parsed.locked : false,
-      style3d: typeof parsed.style3d === 'boolean' ? parsed.style3d : false,
+      presetId,
+      channels,
+      locks,
+      activeChannel,
+      masterLocked:
+        typeof parsed.masterLocked === 'boolean' ? parsed.masterLocked : false,
+      menuBg:
+        typeof parsed.menuBg === 'number' && Number.isFinite(parsed.menuBg)
+          ? clamp(parsed.menuBg, 0, 1)
+          : defaults.menuBg,
+      menuBgLocked:
+        typeof parsed.menuBgLocked === 'boolean' ? parsed.menuBgLocked : false,
     };
   } catch {
-    return cloneDefaultTheme();
+    return createDefaultTheme();
   }
 }
 
@@ -226,75 +324,85 @@ export function saveThemeSettings(settings: ThemeSettings): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(settings));
   } catch {
-    // ignore storage quota errors
+    // ignore storage errors
   }
 }
 
 export function applyThemeToDocument(settings: ThemeSettings): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const { bg, surface, topbar, active, inactive, text } = settings.colors;
+  const { channels, menuBg } = settings;
 
-  const bgRgb = hslToRgb(bg);
-  const surfaceRgb = hslToRgb(surface);
-  const topbarRgb = hslToRgb(topbar);
-  const activeRgb = hslToRgb(active);
-  const inactiveRgb = hslToRgb(inactive);
-  const textRgb = hslToRgb(text);
+  const aktifRgb = getTubeRawRgb(channels.aktif);
+  const pasifRaw = getTubeRawRgb(channels.pasif);
+  const cerceveRaw = getTubeRawRgb(channels.cerceve);
+  const fonRaw = getTubeRawRgb(channels.fon);
+  const logoFRaw = getTubeRawRgb(channels.logoF);
+  const logoRRgb = getTubeRawRgb(channels.logoR);
+  const menuRaw = getMenuRawRgb(menuBg);
 
-  const bgHex = rgbToHex(...bgRgb);
-  const surfaceHex = rgbToHex(...surfaceRgb);
-  const topbarHex = rgbToHex(...topbarRgb);
-  const activeHex = rgbToHex(...activeRgb);
-  const inactiveHex = rgbToHex(...inactiveRgb);
-  const textHex = rgbToHex(...textRgb);
+  // Derived deep hardware surface tones so text always remains high-contrast and rich 3D
+  const fonTopRgb = mixRgb([12, 16, 24], fonRaw, channels.fon > 0.9 ? 0.24 : 0.17);
+  const fonBaseRgb = mixRgb([4, 6, 10], fonRaw, channels.fon > 0.9 ? 0.14 : 0.09);
 
-  const isLightSurface = relativeLuminance(surfaceRgb) > 0.45;
-  const surfaceElevatedHsl: HslColor = isLightSurface
-    ? { h: surface.h, s: surface.s, l: clamp(surface.l - 7, 0, 100) }
-    : { h: surface.h, s: surface.s, l: clamp(surface.l + 7, 0, 100) };
-  const surfaceElevatedRgb = hslToRgb(surfaceElevatedHsl);
-  const surfaceElevatedHex = rgbToHex(...surfaceElevatedRgb);
+  const surfaceTopRgb = mixRgb([34, 42, 56], menuRaw, menuBg < 0.04 ? 0.08 : 0.24);
+  const surfaceBottomRgb = mixRgb([11, 15, 22], menuRaw, menuBg < 0.04 ? 0.08 : 0.18);
+  const surfaceElevatedRgb = mixRgb([46, 56, 74], cerceveRaw, 0.22);
 
-  const activeBrightHsl: HslColor = {
-    h: active.h,
-    s: clamp(active.s, 0, 100),
-    l: clamp(isLightSurface ? active.l - 6 : active.l + 11, 10, 88),
-  };
-  const activeBrightHex = hslToHex(activeBrightHsl);
+  const topbarTopRgb = mixRgb([30, 38, 52], menuRaw, menuBg < 0.04 ? 0.14 : 0.3);
+  const topbarBottomRgb = mixRgb([10, 14, 20], menuRaw, menuBg < 0.04 ? 0.12 : 0.22);
 
-  const mutedTextRgb = mixRgb(textRgb, bgRgb, 0.36);
-  const borderRgb = mixRgb(surfaceRgb, textRgb, isLightSurface ? 0.14 : 0.15);
-  const hoverRgb = isLightSurface ? [0, 0, 0] as [number, number, number] : [255, 255, 255] as [number, number, number];
-  const topbarLum = relativeLuminance(topbarRgb);
-  const textLum = relativeLuminance(textRgb);
-  const topbarTextHex =
-    Math.abs(topbarLum - textLum) > 0.25 ? textHex : getContrastHex(topbarRgb);
+  const cerceveEdgeRgb = mixRgb([145, 165, 190], cerceveRaw, 0.58);
+  const pasifRgb = mixRgb([150, 164, 182], pasifRaw, 0.55);
 
-  root.style.setProperty('--theme-bg', bgHex);
-  root.style.setProperty('--theme-surface', surfaceHex);
-  root.style.setProperty('--theme-surface-glass', rgbToRgba(surfaceRgb, 0.92));
-  root.style.setProperty('--theme-surface-elevated', surfaceElevatedHex);
-  root.style.setProperty('--theme-topbar', topbarHex);
-  root.style.setProperty('--theme-topbar-glass', rgbToRgba(topbarRgb, 0.92));
-  root.style.setProperty('--theme-topbar-text', topbarTextHex);
-  root.style.setProperty('--theme-active', activeHex);
-  root.style.setProperty('--theme-active-bright', activeBrightHex);
-  root.style.setProperty('--theme-active-contrast', getContrastHex(activeRgb));
-  root.style.setProperty('--theme-active-soft', rgbToRgba(activeRgb, 0.18));
-  root.style.setProperty('--theme-active-glow', rgbToRgba(activeRgb, 0.45));
-  root.style.setProperty('--theme-inactive', inactiveHex);
-  root.style.setProperty('--theme-text', textHex);
-  root.style.setProperty('--theme-text-muted', rgbToHex(...mutedTextRgb));
-  root.style.setProperty('--theme-border', rgbToRgba(borderRgb, 0.9));
-  root.style.setProperty('--theme-hover', rgbToRgba(hoverRgb, 0.08));
-  root.style.setProperty('--theme-hover-strong', rgbToRgba(hoverRgb, 0.14));
-  root.style.setProperty('--theme-track', rgbToRgba(textRgb, 0.16));
+  const aktifDarkRgb = mixRgb(aktifRgb, [0, 0, 0], 0.38);
+  const aktifBrightRgb = mixRgb(aktifRgb, [255, 255, 255], 0.24);
 
-  root.dataset.style3d = settings.style3d ? 'true' : 'false';
+  const logoFTopRgb = mixRgb([20, 30, 44], logoFRaw, 0.28);
+  const logoFBottomRgb = mixRgb([4, 8, 14], logoFRaw, 0.16);
+  const logoRBrightRgb = mixRgb(logoRRgb, [255, 255, 255], 0.32);
+
+  // Requested exact CSS variables
+  root.style.setProperty('--color-aktif', rgbToHex(aktifRgb));
+  root.style.setProperty('--color-pasif', rgbToHex(pasifRgb));
+  root.style.setProperty('--color-cerceve', rgbToHex(cerceveEdgeRgb));
+  root.style.setProperty('--color-fon', rgbToHex(fonBaseRgb));
+  root.style.setProperty('--color-logo-f', rgbToHex(logoFTopRgb));
+  root.style.setProperty('--color-logo-r', rgbToHex(logoRRgb));
+
+  // Derived glossy 3D theme tokens consumed across the entire app
+  root.style.setProperty('--theme-bg', rgbToHex(fonBaseRgb));
+  root.style.setProperty('--theme-bg-top', rgbToHex(fonTopRgb));
+  root.style.setProperty('--theme-surface', rgbToHex(surfaceTopRgb));
+  root.style.setProperty('--theme-surface-bottom', rgbToHex(surfaceBottomRgb));
+  root.style.setProperty('--theme-surface-glass', rgba(surfaceBottomRgb, 0.9));
+  root.style.setProperty('--theme-surface-elevated', rgbToHex(surfaceElevatedRgb));
+  root.style.setProperty('--theme-topbar', rgbToHex(topbarTopRgb));
+  root.style.setProperty('--theme-topbar-bottom', rgbToHex(topbarBottomRgb));
+  root.style.setProperty('--theme-topbar-text', '#f1f7ff');
+  root.style.setProperty('--theme-active', rgbToHex(aktifRgb));
+  root.style.setProperty('--theme-active-dark', rgbToHex(aktifDarkRgb));
+  root.style.setProperty('--theme-active-bright', rgbToHex(aktifBrightRgb));
+  root.style.setProperty('--theme-active-contrast', getContrastHex(aktifRgb));
+  root.style.setProperty('--theme-active-soft', rgba(aktifRgb, 0.2));
+  root.style.setProperty('--theme-active-glow', rgba(aktifRgb, 0.58));
+  root.style.setProperty('--theme-inactive', rgbToHex(pasifRgb));
+  root.style.setProperty('--theme-text', '#f4f8ff');
+  root.style.setProperty('--theme-text-muted', '#a9bacf');
+  root.style.setProperty('--theme-border', rgba(cerceveEdgeRgb, 0.34));
+  root.style.setProperty('--theme-border-strong', rgba(cerceveEdgeRgb, 0.58));
+  root.style.setProperty('--theme-hover', rgba(aktifRgb, 0.14));
+  root.style.setProperty('--theme-hover-strong', rgba(aktifRgb, 0.2));
+  root.style.setProperty('--theme-track', 'rgba(255, 255, 255, 0.18)');
+  root.style.setProperty('--theme-logo-bg-top', rgbToHex(logoFTopRgb));
+  root.style.setProperty('--theme-logo-bg-bottom', rgbToHex(logoFBottomRgb));
+  root.style.setProperty('--theme-logo-glow', rgba(logoRRgb, 0.78));
+  root.style.setProperty('--theme-logo-bright', rgbToHex(logoRBrightRgb));
+
+  root.dataset.style3d = 'true';
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', bgHex);
+    metaTheme.setAttribute('content', rgbToHex(fonBaseRgb));
   }
 }

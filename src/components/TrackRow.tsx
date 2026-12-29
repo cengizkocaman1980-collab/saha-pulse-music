@@ -30,10 +30,16 @@ export default function TrackRow({
 
   return (
     <div
-      className="relative flex items-center gap-3 px-4 py-2.5 transition-colors"
-      style={{
-        backgroundColor: active ? 'var(--theme-hover-strong)' : undefined,
-      }}
+      className="glass-3d-card relative my-1.5 flex items-center gap-2.5 rounded-2xl px-2.5 py-2 transition-all"
+      style={
+        active
+          ? {
+              borderColor: 'var(--theme-active)',
+              boxShadow:
+                '0 6px 14px rgba(0,0,0,0.65), 0 0 14px var(--theme-active-glow), inset 0 1.5px 1px rgba(255,255,255,0.48)',
+            }
+          : undefined
+      }
     >
       <button
         onClick={onPlay}
@@ -41,11 +47,8 @@ export default function TrackRow({
         aria-label={`${track.title} çal`}
       >
         <div
-          className="tactile-card relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-lg border"
-          style={{
-            backgroundColor: 'var(--theme-surface-elevated)',
-            borderColor: 'var(--theme-border)',
-          }}
+          className="glass-3d-icon-box relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl"
+          style={{ backgroundColor: 'var(--theme-surface-elevated)' }}
         >
           {artworkUrl ? (
             <img src={artworkUrl} alt="" className="h-full w-full object-cover" />
@@ -82,7 +85,7 @@ export default function TrackRow({
         </div>
         <div className="min-w-0 flex-1">
           <p
-            className="truncate text-sm font-medium"
+            className="truncate text-sm font-bold"
             style={{
               color: active ? 'var(--theme-active-bright)' : 'var(--theme-text)',
             }}
@@ -98,11 +101,11 @@ export default function TrackRow({
 
       <button
         onClick={onToggleFavorite}
-        className="flex-shrink-0 p-2"
+        className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
         aria-label="Favorilere ekle"
       >
         <Heart
-          size={18}
+          size={16}
           className={track.favorite ? 'fill-rose-500 text-rose-500' : ''}
           style={track.favorite ? undefined : { color: 'var(--theme-inactive)' }}
         />
@@ -110,41 +113,34 @@ export default function TrackRow({
 
       <button
         onClick={() => setMenuOpen((v) => !v)}
-        className="flex-shrink-0 p-2"
+        className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
         style={{ color: 'var(--theme-inactive)' }}
         aria-label="Seçenekler"
       >
-        <MoreVertical size={18} />
+        <MoreVertical size={16} />
       </button>
 
       {menuOpen && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
-          <div
-            className="tactile-card absolute right-3 top-10 z-40 w-52 overflow-hidden rounded-xl border shadow-2xl"
-            style={{
-              backgroundColor: 'var(--theme-surface)',
-              borderColor: 'var(--theme-border)',
-            }}
-          >
+          <div className="glass-3d-card absolute right-2 top-12 z-40 w-52 overflow-hidden rounded-2xl p-1.5">
             <button
               onClick={() => {
                 setMenuOpen(false);
                 onAddToPlaylist();
               }}
-              className="flex w-full items-center gap-3 px-4 py-3 text-sm active:opacity-80"
-              style={{ color: 'var(--theme-text)' }}
+              className="glass-3d-btn mb-1 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white"
             >
-              <ListPlus size={18} /> Oynatma listesine ekle
+              <ListPlus size={17} /> Oynatma listesine ekle
             </button>
             <button
               onClick={() => {
                 setMenuOpen(false);
                 onDelete();
               }}
-              className="flex w-full items-center gap-3 px-4 py-3 text-sm text-rose-400 active:opacity-80"
+              className="glass-3d-btn glass-3d-btn-danger flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
             >
-              <Trash2 size={18} /> Şarkıyı sil
+              <Trash2 size={17} /> Şarkıyı sil
             </button>
           </div>
         </>

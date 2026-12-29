@@ -34,16 +34,10 @@ export default function PlaylistsScreen({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto pb-40">
-      <header
-        className="tactile-topbar flex items-center justify-between border-b px-4 pb-3 pt-4"
-        style={{
-          backgroundColor: 'var(--theme-topbar)',
-          borderColor: 'var(--theme-border)',
-        }}
-      >
+    <div className="flex-1 overflow-y-auto pb-44">
+      <header className="glass-3d-topbar flex items-center justify-between px-4 pb-3 pt-3.5">
         <h1
-          className="text-2xl font-bold"
+          className="text-xl font-extrabold"
           style={{ color: 'var(--theme-topbar-text)' }}
         >
           Oynatma Listeleri
@@ -51,25 +45,17 @@ export default function PlaylistsScreen({
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowInput((v) => !v)}
-            className="tactile-btn flex h-10 w-10 items-center justify-center rounded-full active:scale-95"
-            style={{
-              backgroundColor: 'var(--theme-active)',
-              color: 'var(--theme-active-contrast)',
-            }}
+            className="glass-3d-btn glass-3d-btn-active flex h-[42px] w-[42px] items-center justify-center rounded-full"
             aria-label="Yeni liste"
           >
-            {showInput ? <X size={20} /> : <Plus size={20} />}
+            {showInput ? <X size={19} /> : <Plus size={19} />}
           </button>
           {onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="tactile-btn flex h-10 w-10 items-center justify-center rounded-full border active:scale-95"
-              style={{
-                backgroundColor: 'var(--theme-surface)',
-                borderColor: 'var(--theme-border)',
-                color: 'var(--theme-topbar-text)',
-              }}
+              className="glass-3d-btn flex h-[42px] w-[42px] items-center justify-center rounded-full"
+              style={{ color: 'var(--theme-topbar-text)' }}
               aria-label="Ayarlar"
               title="Ayarlar"
             >
@@ -86,21 +72,13 @@ export default function PlaylistsScreen({
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && create()}
             placeholder="Liste adı"
-            className="tactile-inset flex-1 rounded-lg border px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-[var(--theme-active)]"
-            style={{
-              backgroundColor: 'var(--theme-surface)',
-              borderColor: 'var(--theme-border)',
-              color: 'var(--theme-text)',
-            }}
+            className="glass-3d-inset flex-1 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[var(--theme-active)]"
+            style={{ color: 'var(--theme-text)' }}
             autoFocus
           />
           <button
             onClick={create}
-            className="tactile-btn rounded-lg px-4 text-sm font-medium active:scale-95"
-            style={{
-              backgroundColor: 'var(--theme-active)',
-              color: 'var(--theme-active-contrast)',
-            }}
+            className="glass-3d-btn glass-3d-btn-active rounded-xl px-4 text-sm font-extrabold"
           >
             Ekle
           </button>
@@ -109,32 +87,37 @@ export default function PlaylistsScreen({
 
       {playlists.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-          <Music size={40} style={{ color: 'var(--theme-inactive)' }} />
-          <p className="text-sm" style={{ color: 'var(--theme-text-muted)' }}>
+          <div className="glass-3d-card flex h-20 w-20 items-center justify-center rounded-3xl">
+            <Music size={34} style={{ color: 'var(--theme-inactive)' }} />
+          </div>
+          <p className="text-sm font-medium" style={{ color: 'var(--theme-text-muted)' }}>
             Henüz oynatma listesi yok
           </p>
         </div>
       ) : (
-        <div className="mt-2">
+        <div className="mt-3 flex flex-col gap-2 px-3">
           {playlists.map((pl) => (
-            <div key={pl.id} className="flex items-center gap-3 px-4 py-3">
+            <div
+              key={pl.id}
+              className="glass-3d-card flex items-center gap-3 rounded-2xl px-3 py-2.5"
+            >
               <button
                 onClick={() => onOpen(pl)}
                 className="flex min-w-0 flex-1 items-center gap-3 text-left"
               >
                 <div
-                  className="tactile-card flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg border"
+                  className="glass-3d-icon-box flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl"
                   style={{
-                    backgroundColor: 'var(--theme-active-soft)',
-                    borderColor: 'var(--theme-border)',
-                    color: 'var(--theme-active-bright)',
+                    background:
+                      'linear-gradient(180deg, var(--theme-active-bright) 0%, var(--theme-active) 55%, var(--theme-active-dark) 100%)',
+                    color: 'var(--theme-active-contrast)',
                   }}
                 >
                   <Music size={20} />
                 </div>
                 <div className="min-w-0">
                   <p
-                    className="truncate text-sm font-medium"
+                    className="truncate text-sm font-bold"
                     style={{
                       color:
                         currentPlaylistId === pl.id
@@ -152,11 +135,11 @@ export default function PlaylistsScreen({
               </button>
               <button
                 onClick={() => onDelete(pl.id)}
-                className="p-2"
+                className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
                 style={{ color: 'var(--theme-inactive)' }}
                 aria-label="Listeyi sil"
               >
-                <Trash2 size={18} />
+                <Trash2 size={16} />
               </button>
             </div>
           ))}
