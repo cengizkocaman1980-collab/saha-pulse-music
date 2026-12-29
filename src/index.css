@@ -2,14 +2,154 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --theme-bg: #0a0a0a;
+  --theme-surface: #171717;
+  --theme-surface-glass: rgba(23, 23, 23, 0.92);
+  --theme-surface-elevated: #262626;
+  --theme-topbar: #121212;
+  --theme-topbar-glass: rgba(18, 18, 18, 0.92);
+  --theme-topbar-text: #fafafa;
+  --theme-active: #10b981;
+  --theme-active-bright: #34d399;
+  --theme-active-contrast: #0a0a0a;
+  --theme-active-soft: rgba(16, 185, 129, 0.18);
+  --theme-active-glow: rgba(16, 185, 129, 0.45);
+  --theme-inactive: #737373;
+  --theme-text: #fafafa;
+  --theme-text-muted: #a3a3a3;
+  --theme-border: rgba(255, 255, 255, 0.12);
+  --theme-hover: rgba(255, 255, 255, 0.08);
+  --theme-hover-strong: rgba(255, 255, 255, 0.14);
+  --theme-track: rgba(255, 255, 255, 0.16);
+}
+
 html,
 body {
   overscroll-behavior: none;
-  background-color: #0a0a0a;
+  background-color: var(--theme-bg);
+  color: var(--theme-text);
 }
 
 body {
   -webkit-tap-highlight-color: transparent;
+}
+
+input::placeholder {
+  color: var(--theme-text-muted);
+  opacity: 0.85;
+}
+
+select option {
+  background-color: var(--theme-surface);
+  color: var(--theme-text);
+}
+
+/* 3D tactile glossy surface rules */
+html[data-style-3d='true'] .tactile-card {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 45%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.35),
+    0 6px 14px rgba(0, 0, 0, 0.38);
+}
+
+html[data-style-3d='true'] .tactile-btn {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+    0 5px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms ease;
+}
+
+html[data-style-3d='true'] .tactile-btn:active {
+  transform: translateY(1.5px) scale(0.98);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.35),
+    0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+html[data-style-3d='true'] .tactile-topbar {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.02) 55%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+html[data-style-3d='true'] .tactile-inset {
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html[data-style-3d='true'] .tactile-tube {
+  box-shadow:
+    inset 2px 0 6px rgba(255, 255, 255, 0.26),
+    inset -3px 0 8px rgba(0, 0, 0, 0.48),
+    inset 0 2px 4px rgba(255, 255, 255, 0.3),
+    0 8px 18px rgba(0, 0, 0, 0.46);
+}
+
+/* Precision horizontal color slider inside Appearance settings */
+.color-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+.color-slider::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+}
+.color-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  width: 22px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  background: var(--slider-thumb-color, var(--theme-active));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.color-slider::-moz-range-track {
+  height: 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+}
+.color-slider::-moz-range-thumb {
+  height: 20px;
+  width: 20px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  background: var(--slider-thumb-color, var(--theme-active));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.color-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 /* Range input styling */
@@ -23,7 +163,7 @@ body {
 .progress-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--theme-track);
 }
 .progress-range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -32,20 +172,20 @@ body {
   width: 14px;
   margin-top: -5px;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.5);
+  background: var(--theme-active-bright);
+  box-shadow: 0 0 6px var(--theme-active-glow);
 }
 .progress-range::-moz-range-track {
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--theme-track);
 }
 .progress-range::-moz-range-thumb {
   height: 14px;
   width: 14px;
   border: none;
   border-radius: 50%;
-  background: #34d399;
+  background: var(--theme-active-bright);
 }
 
 .vertical-range {
@@ -61,7 +201,7 @@ body {
 .vertical-range::-webkit-slider-runnable-track {
   width: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--theme-track);
 }
 .vertical-range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -69,20 +209,20 @@ body {
   height: 16px;
   width: 16px;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.5);
+  background: var(--theme-active-bright);
+  box-shadow: 0 0 6px var(--theme-active-glow);
 }
 .vertical-range::-moz-range-track {
   width: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--theme-track);
 }
 .vertical-range::-moz-range-thumb {
   height: 16px;
   width: 16px;
   border: none;
   border-radius: 50%;
-  background: #34d399;
+  background: var(--theme-active-bright);
 }
 
 /* Equalizer animation */

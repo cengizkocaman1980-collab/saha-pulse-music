@@ -30,20 +30,30 @@ export default function TrackRow({
 
   return (
     <div
-      className={`relative flex items-center gap-3 px-4 py-2.5 transition-colors ${
-        active ? 'bg-white/10' : 'active:bg-white/5'
-      }`}
+      className="relative flex items-center gap-3 px-4 py-2.5 transition-colors"
+      style={{
+        backgroundColor: active ? 'var(--theme-hover-strong)' : undefined,
+      }}
     >
       <button
         onClick={onPlay}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
         aria-label={`${track.title} çal`}
       >
-        <div className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-lg bg-neutral-800">
+        <div
+          className="tactile-card relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-lg border"
+          style={{
+            backgroundColor: 'var(--theme-surface-elevated)',
+            borderColor: 'var(--theme-border)',
+          }}
+        >
           {artworkUrl ? (
             <img src={artworkUrl} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-neutral-600">
+            <div
+              className="flex h-full w-full items-center justify-center"
+              style={{ color: 'var(--theme-inactive)' }}
+            >
               <Play size={16} />
             </div>
           )}
@@ -51,9 +61,18 @@ export default function TrackRow({
             <div className="absolute inset-0 flex items-center justify-center bg-black/60">
               {playing ? (
                 <div className="flex items-end gap-0.5">
-                  <span className="eq-bar h-2 w-0.5 animate-eq1 bg-emerald-400" />
-                  <span className="eq-bar h-3 w-0.5 animate-eq2 bg-emerald-400" />
-                  <span className="eq-bar h-1.5 w-0.5 animate-eq3 bg-emerald-400" />
+                  <span
+                    className="eq-bar h-2 w-0.5 animate-eq1"
+                    style={{ backgroundColor: 'var(--theme-active-bright)' }}
+                  />
+                  <span
+                    className="eq-bar h-3 w-0.5 animate-eq2"
+                    style={{ backgroundColor: 'var(--theme-active-bright)' }}
+                  />
+                  <span
+                    className="eq-bar h-1.5 w-0.5 animate-eq3"
+                    style={{ backgroundColor: 'var(--theme-active-bright)' }}
+                  />
                 </div>
               ) : (
                 <Play size={14} className="text-white" />
@@ -63,13 +82,14 @@ export default function TrackRow({
         </div>
         <div className="min-w-0 flex-1">
           <p
-            className={`truncate text-sm font-medium ${
-              active ? 'text-emerald-400' : 'text-white'
-            }`}
+            className="truncate text-sm font-medium"
+            style={{
+              color: active ? 'var(--theme-active-bright)' : 'var(--theme-text)',
+            }}
           >
             {track.title}
           </p>
-          <p className="truncate text-xs text-neutral-400">
+          <p className="truncate text-xs" style={{ color: 'var(--theme-text-muted)' }}>
             {subtitle ?? [track.artist || 'Bilinmeyen Sanatçı', track.album].filter(Boolean).join(' • ')}
             {subtitle ? '' : ` • ${formatTime(track.duration)}`}
           </p>
@@ -83,13 +103,15 @@ export default function TrackRow({
       >
         <Heart
           size={18}
-          className={track.favorite ? 'fill-rose-500 text-rose-500' : 'text-neutral-500'}
+          className={track.favorite ? 'fill-rose-500 text-rose-500' : ''}
+          style={track.favorite ? undefined : { color: 'var(--theme-inactive)' }}
         />
       </button>
 
       <button
         onClick={() => setMenuOpen((v) => !v)}
-        className="flex-shrink-0 p-2 text-neutral-500"
+        className="flex-shrink-0 p-2"
+        style={{ color: 'var(--theme-inactive)' }}
         aria-label="Seçenekler"
       >
         <MoreVertical size={18} />
@@ -98,13 +120,20 @@ export default function TrackRow({
       {menuOpen && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
-          <div className="absolute right-3 top-10 z-40 w-52 overflow-hidden rounded-xl border border-white/10 bg-neutral-900 shadow-2xl">
+          <div
+            className="tactile-card absolute right-3 top-10 z-40 w-52 overflow-hidden rounded-xl border shadow-2xl"
+            style={{
+              backgroundColor: 'var(--theme-surface)',
+              borderColor: 'var(--theme-border)',
+            }}
+          >
             <button
               onClick={() => {
                 setMenuOpen(false);
                 onAddToPlaylist();
               }}
-              className="flex w-full items-center gap-3 px-4 py-3 text-sm text-neutral-200 active:bg-white/10"
+              className="flex w-full items-center gap-3 px-4 py-3 text-sm active:opacity-80"
+              style={{ color: 'var(--theme-text)' }}
             >
               <ListPlus size={18} /> Oynatma listesine ekle
             </button>
@@ -113,7 +142,7 @@ export default function TrackRow({
                 setMenuOpen(false);
                 onDelete();
               }}
-              className="flex w-full items-center gap-3 px-4 py-3 text-sm text-rose-400 active:bg-white/10"
+              className="flex w-full items-center gap-3 px-4 py-3 text-sm text-rose-400 active:opacity-80"
             >
               <Trash2 size={18} /> Şarkıyı sil
             </button>
