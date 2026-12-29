@@ -1,0 +1,18 @@
+{
+  "name": "Müzik Çalar",
+  "short_name": "Müzik Çalar",
+  "description": "Çevrimdışı çalışan, cihazınızdaki müzik dosyalarını çalan PWA müzik çalar",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
