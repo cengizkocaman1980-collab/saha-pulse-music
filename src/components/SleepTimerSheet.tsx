@@ -1,4 +1,4 @@
-import { Moon, X } from 'lucide-react';
+import { Moon } from 'lucide-react';
 
 export const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60, 90];
 

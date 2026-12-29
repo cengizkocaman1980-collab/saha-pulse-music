@@ -25,7 +25,6 @@ function readTextFrame(buf: Uint8Array, start: number, len: number): string {
 function readArtFrame(buf: Uint8Array, start: number, len: number, legacy: boolean): Blob | undefined {
   const frame = buf.subarray(start, start + len);
   if (frame.length < 4) return undefined;
-  const enc = frame[0];
   let p = 1;
   if (legacy) {
     p = 4;
@@ -40,7 +39,7 @@ function readArtFrame(buf: Uint8Array, start: number, len: number, legacy: boole
     ? 'image/jpeg'
     : decodeText(frame.subarray(1, p - 1), 0) || 'image/jpeg';
   const type = mime.startsWith('image/') ? mime : 'image/jpeg';
-  return new Blob([data], { type });
+  return new Blob([data.slice()], { type });
 }
 
 export async function parseId3(file: Blob): Promise<AudioMeta> {

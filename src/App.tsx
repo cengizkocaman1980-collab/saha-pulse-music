@@ -314,7 +314,7 @@ export default function App() {
               >
                 <option value="eklenen">Eklenme</option>
                 <option value="baslik">Başlık</option>
-                <option value="sanatçı">Sanatçı</option>
+                <option value="sanatci">Sanatçı</option>
                 <option value="sure">Süre</option>
               </select>
             </div>
