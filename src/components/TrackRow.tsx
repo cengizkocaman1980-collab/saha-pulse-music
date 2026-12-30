@@ -35,7 +35,7 @@ export default function TrackRow({
         aria-label={`${track.title} çal`}
       >
         <div
-          className={`glass-3d-btn relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-full ${
+          className={`glass-3d-btn relative flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl ${
             active ? 'glass-3d-btn-active' : ''
           }`}
         >
@@ -43,14 +43,14 @@ export default function TrackRow({
             <img
               src={artworkUrl}
               alt=""
-              className="h-full w-full rounded-full object-cover"
+              className="h-full w-full rounded-xl object-cover"
             />
           ) : (
             <Play size={16} className="translate-x-[1px] fill-current" />
           )}
           {active && (
             <div
-              className={`sp-btn-overlay flex items-center justify-center rounded-full ${
+              className={`sp-btn-overlay flex items-center justify-center rounded-xl ${
                 artworkUrl ? 'bg-black/48' : 'bg-black/22'
               }`}
             >
@@ -119,7 +119,7 @@ export default function TrackRow({
 
       <button
         onClick={onToggleFavorite}
-        className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full"
+        className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
         aria-label={track.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
       >
         <Heart
@@ -131,7 +131,7 @@ export default function TrackRow({
       <button
         type="button"
         onClick={onOpenMenu}
-        className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full"
+        className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
         aria-label="Seçenekler"
       >
         <MoreVertical size={16} />

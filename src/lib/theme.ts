@@ -35,26 +35,10 @@ export interface ThemePreset extends ThemePaletteValues {
   dotColor: string;
 }
 
-export interface GlassOpticsSettings {
-  /** --sp-glass-top-opacity: 0.00 .. 0.85 (default 0.58) */
-  topOpacity: number;
-  /** --sp-glass-top-height: 25 .. 65 % (default 48) */
-  topHeight: number;
-  /** --sp-glass-bottom-opacity: 0.00 .. 0.55 (default 0.24) */
-  bottomOpacity: number;
-  /** --sp-glass-edge-opacity: 0.00 .. 0.60 (default 0.28) */
-  edgeOpacity: number;
-  /** --sp-glass-depth: 0.00 .. 1.00 (default 0.60) */
-  depth: number;
-  /** --sp-glass-convex: 0.00 .. 1.00 (default 0.55) */
-  convex: number;
-}
-
 export interface CustomTheme extends ThemePaletteValues {
   id: string;
   name: string;
   dimension?: DimensionMode;
-  glassOptics?: GlassOpticsSettings;
   createdAt: number;
 }
 
@@ -66,7 +50,7 @@ export interface ThemeSettings extends ThemePaletteValues {
   unlockedChannel: LockableChannelKey | null;
   /** Master "Tema Kilidi" protecting both mixer tubes and main-screen logo preset cycling */
   masterLocked: boolean;
-  /** Visual mode: 'modern' (düz 2D) | 'mat' (kadife mat 3D) | 'cam' (parlak epoksi cam 3D) */
+  /** Visual mode: 'modern' (düz 2D) | 'mat' (yumuşak saten 3D) | 'cam' (berrak dış bükey cam 3D) */
   dimension: DimensionMode;
 }
 
@@ -81,7 +65,6 @@ export interface TypographySettings {
 export const THEME_STORAGE_KEY = 'sp_music_theme_state';
 export const CUSTOM_THEMES_STORAGE_KEY = 'sp_music_custom_themes';
 export const TYPOGRAPHY_STORAGE_KEY = 'sp_music_typography';
-export const GLASS_OPTICS_STORAGE_KEY = 'sp_music_glass_optics';
 
 // High-resolution 2,400+ step color motor resolution
 export const COLOR_STEPS = 2400;
@@ -394,33 +377,6 @@ export function createDefaultTypography(): TypographySettings {
   };
 }
 
-export function createDefaultGlassOptics(): GlassOpticsSettings {
-  return {
-    topOpacity: 0.58,
-    topHeight: 48,
-    bottomOpacity: 0.24,
-    edgeOpacity: 0.28,
-    depth: 0.6,
-    convex: 0.55,
-  };
-}
-
-export function normalizeGlassOptics(raw: unknown): GlassOpticsSettings {
-  const defaults = createDefaultGlassOptics();
-  if (!raw || typeof raw !== 'object') return defaults;
-  const obj = raw as Partial<Record<keyof GlassOpticsSettings, unknown>>;
-  const num = (v: unknown, min: number, max: number, fb: number): number =>
-    typeof v === 'number' && Number.isFinite(v) ? clamp(v, min, max) : fb;
-  return {
-    topOpacity: Number(num(obj.topOpacity, 0, 0.85, defaults.topOpacity).toFixed(2)),
-    topHeight: Math.round(num(obj.topHeight, 25, 65, defaults.topHeight)),
-    bottomOpacity: Number(num(obj.bottomOpacity, 0, 0.55, defaults.bottomOpacity).toFixed(2)),
-    edgeOpacity: Number(num(obj.edgeOpacity, 0, 0.6, defaults.edgeOpacity).toFixed(2)),
-    depth: Number(num(obj.depth, 0, 1, defaults.depth).toFixed(2)),
-    convex: Number(num(obj.convex, 0, 1, defaults.convex).toFixed(2)),
-  };
-}
-
 const VALID_CHANNELS = new Set<string>([
   'aktif',
   'pasif',
@@ -541,8 +497,6 @@ export function loadCustomThemes(): CustomTheme[] {
               : defaults.menuBg,
           dimension:
             item.dimension != null ? normalizeDimension(item.dimension, 'cam') : undefined,
-          glassOptics:
-            item.glassOptics != null ? normalizeGlassOptics(item.glassOptics) : undefined,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         };
       });
@@ -594,36 +548,6 @@ export function saveTypographySettings(settings: TypographySettings): void {
   } catch {
     // ignore storage errors
   }
-}
-
-export function loadGlassOptics(): GlassOpticsSettings {
-  try {
-    const raw = localStorage.getItem(GLASS_OPTICS_STORAGE_KEY);
-    if (!raw) return createDefaultGlassOptics();
-    return normalizeGlassOptics(JSON.parse(raw));
-  } catch {
-    return createDefaultGlassOptics();
-  }
-}
-
-export function saveGlassOptics(optics: GlassOpticsSettings): void {
-  try {
-    localStorage.setItem(GLASS_OPTICS_STORAGE_KEY, JSON.stringify(normalizeGlassOptics(optics)));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function applyGlassOpticsToDocument(optics: GlassOpticsSettings): void {
-  if (typeof document === 'undefined') return;
-  const o = normalizeGlassOptics(optics);
-  const root = document.documentElement;
-  root.style.setProperty('--sp-glass-top-opacity', o.topOpacity.toFixed(2));
-  root.style.setProperty('--sp-glass-top-height', `${o.topHeight}%`);
-  root.style.setProperty('--sp-glass-bottom-opacity', o.bottomOpacity.toFixed(2));
-  root.style.setProperty('--sp-glass-edge-opacity', o.edgeOpacity.toFixed(2));
-  root.style.setProperty('--sp-glass-depth', o.depth.toFixed(2));
-  root.style.setProperty('--sp-glass-convex', o.convex.toFixed(2));
 }
 
 export interface CyclableThemeEntry {

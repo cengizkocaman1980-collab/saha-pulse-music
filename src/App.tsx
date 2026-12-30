@@ -31,26 +31,20 @@ import { usePlayer } from './lib/usePlayer';
 import type { EqSettings } from './lib/equalizer';
 import type { SleepTimerMode } from './lib/usePlayer';
 import {
-  applyGlassOpticsToDocument,
   applyTypographyToDocument,
-  createDefaultGlassOptics,
   createDefaultTheme,
   getNextCyclableTheme,
   loadCustomThemes,
-  loadGlassOptics,
   loadThemeSettings,
   loadTypographySettings,
-  normalizeGlassOptics,
   quantizePosition,
   saveCustomThemes,
-  saveGlassOptics,
   saveThemeSettings,
   saveTypographySettings,
 } from './lib/theme';
 import type {
   CustomTheme,
   DimensionMode,
-  GlassOpticsSettings,
   LockableChannelKey,
   ThemeSettings,
   TubeChannelKey,
@@ -119,7 +113,6 @@ export default function App() {
   );
   const [screenThemeUrls, setScreenThemeUrls] = useState<Record<string, string>>({});
   const [typography, setTypography] = useState<TypographySettings>(loadTypographySettings);
-  const [glassOptics, setGlassOptics] = useState<GlassOpticsSettings>(loadGlassOptics);
   const [floatingBarEnabled, setFloatingBarEnabled] = useState<boolean>(loadFloatingBarEnabled);
   const [themeToast, setThemeToast] = useState<{ text: string; locked: boolean } | null>(null);
   const [artworkUrls, setArtworkUrls] = useState<Record<string, string>>({});
@@ -129,16 +122,13 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const themeSaveTimerRef = useRef<number | null>(null);
   const typoSaveTimerRef = useRef<number | null>(null);
-  const opticsSaveTimerRef = useRef<number | null>(null);
   const latestThemeRef = useRef<ThemeSettings>(themeSettings);
   const latestTypoRef = useRef<TypographySettings>(typography);
-  const latestOpticsRef = useRef<GlassOpticsSettings>(glassOptics);
   const tracksRef = useRef<Track[]>([]);
 
   tracksRef.current = tracks;
   latestThemeRef.current = themeSettings;
   latestTypoRef.current = typography;
-  latestOpticsRef.current = glassOptics;
 
   useEffect(() => {
     const flushPending = () => {
@@ -151,11 +141,6 @@ export default function App() {
         window.clearTimeout(typoSaveTimerRef.current);
         typoSaveTimerRef.current = null;
         saveTypographySettings(latestTypoRef.current);
-      }
-      if (opticsSaveTimerRef.current != null) {
-        window.clearTimeout(opticsSaveTimerRef.current);
-        opticsSaveTimerRef.current = null;
-        saveGlassOptics(latestOpticsRef.current);
       }
     };
     window.addEventListener('beforeunload', flushPending);
@@ -183,15 +168,6 @@ export default function App() {
       saveTypographySettings(typography);
     }, 200);
   }, [typography]);
-
-  useEffect(() => {
-    applyGlassOpticsToDocument(glassOptics);
-    if (opticsSaveTimerRef.current != null) window.clearTimeout(opticsSaveTimerRef.current);
-    opticsSaveTimerRef.current = window.setTimeout(() => {
-      opticsSaveTimerRef.current = null;
-      saveGlassOptics(glassOptics);
-    }, 180);
-  }, [glassOptics]);
 
   useEffect(() => {
     try {
@@ -267,8 +243,6 @@ export default function App() {
               : rawDim === '3d'
                 ? 'cam'
                 : undefined,
-        glassOptics:
-          obj.glassOptics != null ? normalizeGlassOptics(obj.glassOptics) : undefined,
         createdAt: Date.now(),
       };
       setCustomThemes((prev) => {
@@ -284,9 +258,6 @@ export default function App() {
         menuBg: newItem.menuBg,
         dimension: newItem.dimension ?? prev.dimension,
       }));
-      if (newItem.glassOptics) {
-        setGlassOptics(newItem.glassOptics);
-      }
     },
     [themeSettings.channels, themeSettings.menuBg]
   );
@@ -441,24 +412,8 @@ export default function App() {
       window.clearTimeout(themeSaveTimerRef.current);
       themeSaveTimerRef.current = null;
     }
-    if (opticsSaveTimerRef.current != null) {
-      window.clearTimeout(opticsSaveTimerRef.current);
-      opticsSaveTimerRef.current = null;
-    }
     saveThemeSettings(latestThemeRef.current);
-    saveGlassOptics(latestOpticsRef.current);
   }, []);
-
-  const resetGlassOptics = useCallback(() => {
-    const defaults = createDefaultGlassOptics();
-    if (opticsSaveTimerRef.current != null) {
-      window.clearTimeout(opticsSaveTimerRef.current);
-      opticsSaveTimerRef.current = null;
-    }
-    setGlassOptics(defaults);
-    saveGlassOptics(defaults);
-    showThemeToast('Işık ve yansıma ayarları sıfırlandı', false);
-  }, [showThemeToast]);
 
   const saveTypographyNow = useCallback(() => {
     if (typoSaveTimerRef.current != null) {
@@ -487,7 +442,6 @@ export default function App() {
         channels: { ...themeSettings.channels },
         menuBg: themeSettings.menuBg,
         dimension: themeSettings.dimension,
-        glassOptics: { ...glassOptics },
         createdAt: Date.now(),
       };
       setCustomThemes((prev) => {
@@ -506,7 +460,6 @@ export default function App() {
       themeSettings.channels,
       themeSettings.menuBg,
       themeSettings.dimension,
-      glassOptics,
       showThemeToast,
     ]
   );
@@ -521,9 +474,6 @@ export default function App() {
         menuBg: item.menuBg,
         dimension: item.dimension ?? prev.dimension,
       }));
-      if (item.glassOptics) {
-        setGlassOptics(item.glassOptics);
-      }
       showThemeToast(`Tema: ${item.name}`, false);
     },
     [showThemeToast]
@@ -1123,9 +1073,6 @@ export default function App() {
         onCheckUpdate={() => void autoUpdate.checkNow()}
         floatingBarEnabled={floatingBarEnabled}
         onToggleFloatingBar={toggleFloatingBar}
-        glassOptics={glassOptics}
-        onChangeGlassOptics={setGlassOptics}
-        onResetGlassOptics={resetGlassOptics}
       />
 
       {/* Short theme switch / Tema Kilidi toast */}

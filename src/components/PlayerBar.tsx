@@ -188,7 +188,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 e.stopPropagation();
                 onTogglePlay();
               }}
-              className={`glass-3d-btn relative flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full ${
+              className={`glass-3d-btn relative flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl ${
                 isPlaying ? 'glass-3d-btn-active' : ''
               }`}
               aria-hidden="true"
@@ -198,9 +198,9 @@ export default function PlayerBar(props: PlayerBarProps) {
                   <img
                     src={artworkUrl}
                     alt=""
-                    className="h-full w-full rounded-full object-cover"
+                    className="h-full w-full rounded-xl object-cover"
                   />
-                  <span className="sp-btn-overlay flex items-center justify-center rounded-full bg-black/38 text-white">
+                  <span className="sp-btn-overlay flex items-center justify-center rounded-xl bg-black/38 text-white">
                     {isPlaying ? (
                       <Pause size={16} className="fill-current" />
                     ) : (
@@ -233,7 +233,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 e.stopPropagation();
                 onToggleFavorite();
               }}
-              className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full"
+              className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
             >
               <Heart
                 size={16}

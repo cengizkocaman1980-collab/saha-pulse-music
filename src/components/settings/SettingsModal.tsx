@@ -13,7 +13,6 @@ import { getHighResRgb, rgbToHex } from '../../lib/theme';
 import type {
   CustomTheme,
   DimensionMode,
-  GlassOpticsSettings,
   LockableChannelKey,
   ThemeSettings,
   TubeChannelKey,
@@ -73,9 +72,6 @@ interface Props {
   onCheckUpdate: () => void;
   floatingBarEnabled: boolean;
   onToggleFloatingBar: () => void;
-  glassOptics: GlassOpticsSettings;
-  onChangeGlassOptics: (next: GlassOpticsSettings) => void;
-  onResetGlassOptics: () => void;
 }
 
 const HELP_MAP: Record<Exclude<SettingsViewId, 'appearance'>, { title: string; text: string }> = {
@@ -152,9 +148,6 @@ export default function SettingsModal({
   onCheckUpdate,
   floatingBarEnabled,
   onToggleFloatingBar,
-  glassOptics,
-  onChangeGlassOptics,
-  onResetGlassOptics,
 }: Props) {
   const [view, setView] = useState<SettingsViewId>('menu');
   const [helpOpen, setHelpOpen] = useState(false);
@@ -230,9 +223,6 @@ export default function SettingsModal({
           onSaveCustomTheme={onSaveCustomTheme}
           onApplyCustomTheme={onApplyCustomTheme}
           onDeleteCustomTheme={onDeleteCustomTheme}
-          glassOptics={glassOptics}
-          onChangeGlassOptics={onChangeGlassOptics}
-          onResetGlassOptics={onResetGlassOptics}
         />
       </div>
     );
