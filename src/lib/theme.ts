@@ -10,6 +10,11 @@ export type LockableChannelKey = TubeChannelKey | 'menuBg';
 
 export type PresetId = 'klasik' | 'karbon' | 'saha' | 'buzcam';
 
+export type SurfaceMode = 'glossy' | 'matte';
+
+export type DimensionMode = '3d' | '2d';
+
+/** Derived combined mode alias kept for compatibility */
 export type UiMode = 'glossy' | 'matte' | 'classic2d';
 
 export type FontWeightMode = 'normal' | 'bold';
@@ -37,6 +42,8 @@ export interface ThemePreset extends ThemePaletteValues {
 export interface CustomTheme extends ThemePaletteValues {
   id: string;
   name: string;
+  surface?: SurfaceMode;
+  dimension?: DimensionMode;
   uiMode?: UiMode;
   createdAt: number;
 }
@@ -49,7 +56,11 @@ export interface ThemeSettings extends ThemePaletteValues {
   unlockedChannel: LockableChannelKey | null;
   /** Master "Tema Kilidi" protecting both mixer tubes and main-screen logo preset cycling */
   masterLocked: boolean;
-  /** Global visual rendering mode mapped to document root `data-ui-mode` */
+  /** Independent Surface axis: 'glossy' (Parlak) | 'matte' (Mat soft-touch micro-grain) */
+  surface: SurfaceMode;
+  /** Independent Dimension axis: '3d' | '2d' */
+  dimension: DimensionMode;
+  /** Legacy derived field kept synced */
   uiMode: UiMode;
 }
 
@@ -168,31 +179,40 @@ export function relativeLuminance([r, g, b]: RGB): number {
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
 }
 
+export function deriveUiMode(surface: SurfaceMode, dimension: DimensionMode): UiMode {
+  if (dimension === '2d') return 'classic2d';
+  return surface;
+}
+
 /**
- * 2,400+ step smooth color spectrum engine:
- *  - 0.00 .. 0.12 : Pure black -> deep anthracite / navy / burgundy / emerald darks
- *  - 0.12 .. 0.68 : Smooth full spectrum (red -> coral -> orange -> gold -> yellow -> lime -> green -> emerald -> turquoise -> cyan -> sky -> cobalt -> indigo -> violet -> purple -> magenta -> pink)
- *  - 0.68 .. 0.88 : Soft pastel tones (powder pink, baby blue, mint, lavender, cream, peach, light silver)
- *  - 0.88 .. 1.00 : Pearl gray -> pure white (#FFFFFF)
+ * 2,400+ step high-resolution smooth spectrum with BLACK & WHITE squeezed tightly to extreme tips:
+ *  - 0.00 .. 0.045 : Tight pure black -> deep charcoal tip (only ~4.5% of tube!)
+ *  - 0.045 .. 0.14 : Rich deep jewel darks (crimson, burgundy, midnight indigo, forest emerald)
+ *  - 0.14 .. 0.78  : Expanded ultra-rich vivid full spectrum (red -> coral -> orange -> gold -> yellow -> lime -> green -> emerald -> turquoise -> cyan -> sky -> cobalt -> indigo -> violet -> purple -> magenta -> pink)
+ *  - 0.78 .. 0.955 : Rich soft pastel band (powder pink, peach, cream, mint, baby blue, lavender)
+ *  - 0.955 .. 1.00 : Tight pearl gray -> pure white (#FFFFFF) tip (only ~4.5% of tube!)
  */
-const DARK_ANCHORS: Array<{ t: number; rgb: RGB }> = [
+const BLACK_TIP_ANCHORS: Array<{ t: number; rgb: RGB }> = [
   { t: 0.0, rgb: [0, 0, 0] }, // pure black
-  { t: 0.28, rgb: [18, 22, 30] }, // deep anthracite
-  { t: 0.52, rgb: [16, 32, 62] }, // deep navy
-  { t: 0.74, rgb: [56, 16, 28] }, // deep burgundy
-  { t: 0.9, rgb: [12, 48, 38] }, // deep emerald
-  { t: 1.0, rgb: [130, 14, 18] }, // transition into deep crimson red
+  { t: 0.55, rgb: [16, 20, 28] }, // deep carbon anthracite
+  { t: 1.0, rgb: [52, 16, 24] }, // deep dark wine bridge
+];
+
+const JEWEL_DARK_ANCHORS: Array<{ t: number; rgb: RGB }> = [
+  { t: 0.0, rgb: [52, 16, 24] }, // deep burgundy
+  { t: 0.35, rgb: [16, 36, 72] }, // midnight navy
+  { t: 0.68, rgb: [12, 62, 54] }, // deep emerald teal
+  { t: 1.0, rgb: [185, 22, 28] }, // rich crimson entry into main spectrum
 ];
 
 const PASTEL_ANCHORS: Array<{ t: number; rgb: RGB }> = [
-  { t: 0.0, rgb: [244, 114, 182] }, // soft pink bridge from spectrum end
-  { t: 0.18, rgb: [251, 207, 232] }, // pudra (powder pink)
-  { t: 0.36, rgb: [254, 215, 170] }, // şeftali (peach)
-  { t: 0.52, rgb: [254, 249, 195] }, // krem (warm cream)
-  { t: 0.68, rgb: [187, 247, 208] }, // nane (mint)
-  { t: 0.82, rgb: [186, 230, 253] }, // bebek mavisi (baby blue)
-  { t: 0.94, rgb: [221, 214, 254] }, // lavanta (lavender)
-  { t: 1.0, rgb: [226, 232, 240] }, // açık gümüş (light silver)
+  { t: 0.0, rgb: [244, 114, 182] }, // pink bridge from spectrum end
+  { t: 0.2, rgb: [251, 198, 226] }, // pudra
+  { t: 0.38, rgb: [253, 210, 160] }, // şeftali
+  { t: 0.54, rgb: [254, 245, 180] }, // krem
+  { t: 0.7, rgb: [170, 244, 200] }, // nane
+  { t: 0.85, rgb: [168, 224, 254] }, // bebek mavisi
+  { t: 1.0, rgb: [216, 204, 254] }, // lavanta
 ];
 
 function sampleAnchorList(anchors: Array<{ t: number; rgb: RGB }>, t: number): RGB {
@@ -202,7 +222,6 @@ function sampleAnchorList(anchors: Array<{ t: number; rgb: RGB }>, t: number): R
     const b = anchors[i + 1];
     if (k >= a.t && k <= b.t) {
       const local = (k - a.t) / (b.t - a.t || 1);
-      // Smoothstep easing for silk-smooth transitions between anchors
       const eased = local * local * (3 - 2 * local);
       return mixRgb(a.rgb, b.rgb, eased);
     }
@@ -218,61 +237,59 @@ export function quantizePosition(pos: number): number {
 export function getHighResRgb(position: number): RGB {
   const p = quantizePosition(position);
 
-  // Zone 1: 0% - 12% (Pure Black & Deep Darks)
-  if (p < 0.12) {
-    return sampleAnchorList(DARK_ANCHORS, p / 0.12);
+  // Tight black tip: 0% - 4.5%
+  if (p < 0.045) {
+    return sampleAnchorList(BLACK_TIP_ANCHORS, p / 0.045);
   }
 
-  // Zone 2: 12% - 68% (Full smooth spectrum: red -> pink via 332deg hue sweep with gentle saturation/lightness modulation)
-  if (p < 0.68) {
-    const u = (p - 0.12) / (0.68 - 0.12);
-    // Sweep hue smoothly 0° (red) -> 335° (pink-magenta)
-    const hue = u * 335;
-    // Slight rich -> mid-soft modulation so transitions feel lush & velvety
-    const sat = 0.88 + 0.08 * Math.sin(u * Math.PI * 3);
-    const lig = 0.42 + 0.13 * Math.sin(u * Math.PI * 2 + 0.25);
-    // Blend cleanly at the lower/upper borders
-    if (u < 0.04) {
-      const start = sampleAnchorList(DARK_ANCHORS, 1);
-      const spec = hslToRgb(hue, sat, lig);
-      return mixRgb(start, spec, u / 0.04);
+  // Deep jewel darks: 4.5% - 14%
+  if (p < 0.14) {
+    return sampleAnchorList(JEWEL_DARK_ANCHORS, (p - 0.045) / (0.14 - 0.045));
+  }
+
+  // Expanded rich full spectrum: 14% - 78% (64% of the tube just for saturated rainbow!)
+  if (p < 0.78) {
+    const u = (p - 0.14) / (0.78 - 0.14);
+    const hue = u * 336;
+    const sat = 0.9 + 0.08 * Math.sin(u * Math.PI * 4);
+    const lig = 0.44 + 0.12 * Math.sin(u * Math.PI * 2 + 0.2);
+    const spec = hslToRgb(hue, sat, lig);
+    if (u < 0.03) {
+      return mixRgb(JEWEL_DARK_ANCHORS[JEWEL_DARK_ANCHORS.length - 1].rgb, spec, u / 0.03);
     }
-    if (u > 0.96) {
-      const spec = hslToRgb(hue, sat, lig);
-      return mixRgb(spec, PASTEL_ANCHORS[0].rgb, (u - 0.96) / 0.04);
+    if (u > 0.97) {
+      return mixRgb(spec, PASTEL_ANCHORS[0].rgb, (u - 0.97) / 0.03);
     }
-    return hslToRgb(hue, sat, lig);
+    return spec;
   }
 
-  // Zone 3: 68% - 88% (Soft Pastels)
-  if (p < 0.88) {
-    const u = (p - 0.68) / (0.88 - 0.68);
-    return sampleAnchorList(PASTEL_ANCHORS, u);
+  // Soft pastel zone: 78% - 95.5%
+  if (p < 0.955) {
+    return sampleAnchorList(PASTEL_ANCHORS, (p - 0.78) / (0.955 - 0.78));
   }
 
-  // Zone 4: 88% - 100% (Pearl Gray -> Pure White)
-  const u = (p - 0.88) / 0.12;
-  const silver: RGB = [226, 232, 240];
-  const pearl: RGB = [208, 215, 224];
+  // Tight pearl -> pure white tip: 95.5% - 100%
+  const u = (p - 0.955) / 0.045;
+  const start = PASTEL_ANCHORS[PASTEL_ANCHORS.length - 1].rgb;
   if (u < 0.35) {
-    return mixRgb(silver, pearl, u / 0.35);
+    return mixRgb(start, [226, 232, 240], u / 0.35);
   }
-  return mixRgb(pearl, [255, 255, 255], (u - 0.35) / 0.65);
+  return mixRgb([226, 232, 240], [255, 255, 255], (u - 0.35) / 0.65);
 }
 
 /**
- * M.Fonu (horizontal slider) shares the exact 2,400+ smooth engine,
- * with sleek metallic steel-gray positioned at 0.00..0.08 so the default looks hardware-grade.
+ * M.Fonu (horizontal slider): tight sleek metallic steel-gray on 0.00..0.06,
+ * then the full squeezed-tip 94% rich color spectrum + pastel + white end.
  */
 export function getMenuRawRgb(position: number): RGB {
   const p = quantizePosition(position);
-  if (p <= 0.08) {
-    return mixRgb([72, 82, 98], [138, 150, 168], p / 0.08);
+  if (p <= 0.06) {
+    return mixRgb([68, 78, 94], [128, 140, 158], p / 0.06);
   }
-  return getHighResRgb((p - 0.08) / 0.92);
+  return getHighResRgb((p - 0.06) / 0.94);
 }
 
-function buildLinearGradient(direction: string, sampler: (p: number) => RGB, stops = 48): string {
+function buildLinearGradient(direction: string, sampler: (p: number) => RGB, stops = 56): string {
   const parts: string[] = [];
   for (let i = 0; i <= stops; i++) {
     const p = i / stops;
@@ -281,8 +298,8 @@ function buildLinearGradient(direction: string, sampler: (p: number) => RGB, sto
   return `linear-gradient(${direction}, ${parts.join(', ')})`;
 }
 
-export const TUBE_SPECTRUM_GRADIENT = buildLinearGradient('to bottom', getHighResRgb, 52);
-export const MENU_FONU_GRADIENT = buildLinearGradient('to right', getMenuRawRgb, 52);
+export const TUBE_SPECTRUM_GRADIENT = buildLinearGradient('to bottom', getHighResRgb, 60);
+export const MENU_FONU_GRADIENT = buildLinearGradient('to right', getMenuRawRgb, 60);
 
 export function getTubeRawRgb(pos: number): RGB {
   return getHighResRgb(pos);
@@ -299,56 +316,56 @@ export const THEME_PRESETS: ThemePreset[] = [
     label: 'Klasik',
     dotColor: '#f97316',
     channels: {
-      aktif: 0.175, // warm vibrant orange
-      pasif: 0.04, // deep anthracite metallic
-      cerceve: 0.075, // deep bronze-slate frame
-      fon: 0.025, // deep warm obsidian
-      logoF: 0.48, // rich royal blue badge
-      logoR: 0.43, // bright cyan pulse
+      aktif: 0.195, // vivid orange
+      pasif: 0.025, // deep anthracite metallic
+      cerceve: 0.036, // deep warm dark bronze-slate frame
+      fon: 0.012, // deep obsidian black
+      logoF: 0.54, // rich royal blue badge
+      logoR: 0.48, // bright cyan pulse
     },
-    menuBg: 0.035, // metallic gray music box
+    menuBg: 0.025, // metallic steel gray
   },
   {
     id: 'karbon',
     label: 'Karbon',
     dotColor: '#00e5ff',
     channels: {
-      aktif: 0.425, // ice cyan
-      pasif: 0.045, // dark steel metallic
-      cerceve: 0.06, // deep carbon navy frame
-      fon: 0.015, // deep obsidian black
-      logoF: 0.47, // sapphire blue badge
-      logoR: 0.42, // glowing cyan SP + pulse
+      aktif: 0.49, // ice cyan
+      pasif: 0.026, // dark steel metallic
+      cerceve: 0.072, // deep midnight navy frame
+      fon: 0.012, // deep carbon black
+      logoF: 0.545, // sapphire blue badge
+      logoR: 0.485, // glowing cyan SP + pulse
     },
-    menuBg: 0.04, // sleek 3D metallic gray M.Fonu
+    menuBg: 0.03, // sleek 3D metallic gray M.Fonu
   },
   {
     id: 'saha',
     label: 'Saha',
     dotColor: '#fb923c',
     channels: {
-      aktif: 0.185, // bright gold-orange
-      pasif: 0.45, // steel blue-slate passive buttons
-      cerceve: 0.46, // cobalt-blue outer frame
-      fon: 0.055, // deep midnight blue canvas
-      logoF: 0.49, // deep royal blue badge
-      logoR: 0.21, // warm gold-amber pulse
+      aktif: 0.21, // vibrant gold-orange
+      pasif: 0.51, // steel cobalt passive buttons
+      cerceve: 0.535, // cobalt blue outer frame
+      fon: 0.072, // deep midnight blue canvas
+      logoF: 0.555, // deep royal blue badge
+      logoR: 0.23, // warm gold-amber pulse
     },
-    menuBg: 0.05, // brushed metallic gray
+    menuBg: 0.035, // brushed metallic gray
   },
   {
     id: 'buzcam',
     label: 'Buz Cam',
     dotColor: '#3b82f6',
     channels: {
-      aktif: 0.455, // electric sky blue
-      pasif: 0.85, // frosted ice silver passive
-      cerceve: 0.82, // glacier pastel blue frame
-      fon: 0.94, // soft light pearl-white canvas (showcases auto-contrast!)
-      logoF: 0.48, // glacier sapphire badge
-      logoR: 0.42, // ice cyan glow
+      aktif: 0.525, // electric sky blue
+      pasif: 0.92, // frosted ice pastel blue-silver
+      cerceve: 0.90, // glacier pastel blue frame
+      fon: 0.985, // clean pearl white canvas
+      logoF: 0.545, // glacier sapphire badge
+      logoR: 0.485, // ice cyan glow
     },
-    menuBg: 0.83, // frosted ice metallic gray-blue
+    menuBg: 0.91, // frosted ice blue-gray
   },
 ];
 
@@ -361,6 +378,8 @@ export function createDefaultTheme(): ThemeSettings {
     menuBg: karbon.menuBg,
     unlockedChannel: 'aktif',
     masterLocked: false,
+    surface: 'glossy',
+    dimension: '3d',
     uiMode: 'glossy',
   };
 }
@@ -384,7 +403,8 @@ const VALID_CHANNELS = new Set<string>([
   'menuBg',
 ]);
 
-const VALID_UI_MODES = new Set<string>(['glossy', 'matte', 'classic2d']);
+const VALID_SURFACES = new Set<string>(['glossy', 'matte']);
+const VALID_DIMENSIONS = new Set<string>(['3d', '2d']);
 const VALID_WEIGHTS = new Set<string>(['normal', 'bold']);
 const VALID_FAMILIES = new Set<string>(['sans', 'serif', 'mono']);
 
@@ -416,10 +436,19 @@ export function loadThemeSettings(): ThemeSettings {
           ? (parsed.unlockedChannel as LockableChannelKey)
           : defaults.unlockedChannel;
 
-    const uiMode =
-      typeof parsed.uiMode === 'string' && VALID_UI_MODES.has(parsed.uiMode)
-        ? (parsed.uiMode as UiMode)
-        : defaults.uiMode;
+    // Migrate old uiMode safely if surface/dimension weren't persisted yet
+    let surface: SurfaceMode = defaults.surface;
+    let dimension: DimensionMode = defaults.dimension;
+    if (typeof parsed.surface === 'string' && VALID_SURFACES.has(parsed.surface)) {
+      surface = parsed.surface as SurfaceMode;
+    } else if (parsed.uiMode === 'matte' || parsed.uiMode === 'classic2d') {
+      surface = 'matte';
+    }
+    if (typeof parsed.dimension === 'string' && VALID_DIMENSIONS.has(parsed.dimension)) {
+      dimension = parsed.dimension as DimensionMode;
+    } else if (parsed.uiMode === 'classic2d') {
+      dimension = '2d';
+    }
 
     return {
       activeThemeId:
@@ -434,7 +463,9 @@ export function loadThemeSettings(): ThemeSettings {
       menuBg,
       unlockedChannel,
       masterLocked: Boolean(parsed.masterLocked),
-      uiMode,
+      surface,
+      dimension,
+      uiMode: deriveUiMode(surface, dimension),
     };
   } catch {
     return createDefaultTheme();
@@ -481,10 +512,15 @@ export function loadCustomThemes(): CustomTheme[] {
             typeof item.menuBg === 'number' && Number.isFinite(item.menuBg)
               ? quantizePosition(item.menuBg)
               : defaults.menuBg,
-          uiMode:
-            typeof item.uiMode === 'string' && VALID_UI_MODES.has(item.uiMode)
-              ? (item.uiMode as UiMode)
+          surface:
+            typeof item.surface === 'string' && VALID_SURFACES.has(item.surface)
+              ? (item.surface as SurfaceMode)
               : undefined,
+          dimension:
+            typeof item.dimension === 'string' && VALID_DIMENSIONS.has(item.dimension)
+              ? (item.dimension as DimensionMode)
+              : undefined,
+          uiMode: item.uiMode,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         };
       });
@@ -543,7 +579,8 @@ export interface CyclableThemeEntry {
   label: string;
   channels: Record<TubeChannelKey, number>;
   menuBg: number;
-  uiMode?: UiMode;
+  surface?: SurfaceMode;
+  dimension?: DimensionMode;
   isCustom: boolean;
 }
 
@@ -560,7 +597,8 @@ export function getCyclableThemes(customThemes: CustomTheme[]): CyclableThemeEnt
     label: c.name,
     channels: c.channels,
     menuBg: c.menuBg,
-    uiMode: c.uiMode,
+    surface: c.surface,
+    dimension: c.dimension,
     isCustom: true,
   }));
   return [...base, ...custom];
@@ -618,9 +656,8 @@ export function applyThemeToDocument(
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const autoContrast = typography ? typography.autoContrast : true;
-  const { channels, menuBg, uiMode } = settings;
+  const { channels, menuBg, surface, dimension } = settings;
 
-  // True direct RGB from 2,400+ step motor for every single channel
   const activeRgb = getHighResRgb(channels.aktif);
   const passiveRgb = getHighResRgb(channels.pasif);
   const frameRgb = getHighResRgb(channels.cerceve);
@@ -629,47 +666,49 @@ export function applyThemeToDocument(
   const logoBgRgb = getHighResRgb(channels.logoF);
   const logoFgRgb = getHighResRgb(channels.logoR);
 
+  // Soft matte vs glossy gradient spread
+  const isMatte = surface === 'matte';
+
   // 1) Active (--sp-active)
   const activeLum = relativeLuminance(activeRgb);
-  const activeBrightRgb = mixRgb(activeRgb, [255, 255, 255], activeLum > 0.7 ? 0.28 : 0.34);
-  const activeDarkRgb = mixRgb(activeRgb, [0, 0, 0], activeLum < 0.08 ? 0.2 : 0.38);
+  const activeBrightRgb = mixRgb(activeRgb, [255, 255, 255], isMatte ? 0.08 : activeLum > 0.7 ? 0.28 : 0.34);
+  const activeDarkRgb = mixRgb(activeRgb, [0, 0, 0], isMatte ? 0.09 : activeLum < 0.08 ? 0.2 : 0.38);
   const activeContrast = contrastText(activeRgb, true);
 
-  // 2) Passive (--sp-passive) — drives ALL unselected buttons, tabs & secondary hardware
+  // 2) Passive (--sp-passive)
   const passiveLum = relativeLuminance(passiveRgb);
-  const passiveTopRgb = mixRgb(passiveRgb, [255, 255, 255], passiveLum > 0.75 ? 0.24 : 0.22);
-  const passiveBottomRgb = mixRgb(passiveRgb, [0, 0, 0], passiveLum < 0.08 ? 0.15 : 0.36);
+  const passiveTopRgb = mixRgb(passiveRgb, [255, 255, 255], isMatte ? 0.06 : passiveLum > 0.75 ? 0.24 : 0.24);
+  const passiveBottomRgb = mixRgb(passiveRgb, [0, 0, 0], isMatte ? 0.08 : passiveLum < 0.08 ? 0.15 : 0.36);
   const passiveContrast = contrastText(passiveRgb, autoContrast);
 
-  // 3) Frame (--sp-frame) — outer frame shell wrapping topbar & rounded inner main panel + card borders
+  // 3) Frame (--sp-frame)
   const frameLum = relativeLuminance(frameRgb);
-  const frameTopRgb = mixRgb(frameRgb, [255, 255, 255], frameLum > 0.75 ? 0.2 : 0.16);
-  const frameBottomRgb = mixRgb(frameRgb, [0, 0, 0], frameLum < 0.08 ? 0.12 : 0.34);
+  const frameTopRgb = mixRgb(frameRgb, [255, 255, 255], isMatte ? 0.05 : frameLum > 0.75 ? 0.2 : 0.16);
+  const frameBottomRgb = mixRgb(frameRgb, [0, 0, 0], isMatte ? 0.07 : frameLum < 0.08 ? 0.12 : 0.34);
   const frameBorderRgb =
-    frameLum > 0.55 ? mixRgb(frameRgb, [0, 0, 0], 0.26) : mixRgb(frameRgb, [255, 255, 255], 0.32);
+    frameLum > 0.55 ? mixRgb(frameRgb, [0, 0, 0], 0.24) : mixRgb(frameRgb, [255, 255, 255], 0.28);
   const frameContrast = contrastText(frameRgb, autoContrast);
 
-  // 4) Fon (--sp-bg) — main canvas inside outer frame & Now Playing background
+  // 4) Fon (--sp-bg)
   const bgLum = relativeLuminance(bgRgb);
-  const bgTopRgb = mixRgb(bgRgb, [255, 255, 255], bgLum > 0.85 ? 0.15 : 0.08);
-  const bgBottomRgb = mixRgb(bgRgb, [0, 0, 0], bgLum < 0.04 ? 0.0 : 0.18);
+  const bgTopRgb = mixRgb(bgRgb, [255, 255, 255], isMatte ? 0.04 : bgLum > 0.85 ? 0.15 : 0.08);
+  const bgBottomRgb = mixRgb(bgRgb, [0, 0, 0], isMatte ? 0.06 : bgLum < 0.04 ? 0.0 : 0.18);
   const bgContrast = contrastText(bgRgb, autoContrast);
 
-  // Card surface softly derived from Fon so light/dark/colored backgrounds look cohesive and readable
   const surfaceTopRgb =
     bgLum > 0.55
-      ? mixRgb(bgRgb, [255, 255, 255], 0.55)
-      : mixRgb(bgRgb, [255, 255, 255], 0.13);
+      ? mixRgb(bgRgb, [255, 255, 255], isMatte ? 0.25 : 0.55)
+      : mixRgb(bgRgb, [255, 255, 255], isMatte ? 0.08 : 0.13);
   const surfaceBottomRgb =
     bgLum > 0.55
-      ? mixRgb(bgRgb, [0, 0, 0], 0.08)
-      : mixRgb(bgRgb, [0, 0, 0], 0.28);
+      ? mixRgb(bgRgb, [0, 0, 0], isMatte ? 0.05 : 0.08)
+      : mixRgb(bgRgb, [0, 0, 0], isMatte ? 0.12 : 0.28);
   const surfaceContrast = contrastText(mixRgb(surfaceTopRgb, surfaceBottomRgb, 0.5), autoContrast);
 
-  // 5) M.Fonu (--sp-music-bg) — Now Playing center album/play box & stage card (independent of Fon!)
+  // 5) M.Fonu (--sp-music-bg)
   const musicLum = relativeLuminance(musicBgRgb);
-  const musicTopRgb = mixRgb(musicBgRgb, [255, 255, 255], musicLum > 0.72 ? 0.28 : 0.2);
-  const musicBottomRgb = mixRgb(musicBgRgb, [0, 0, 0], musicLum < 0.08 ? 0.2 : 0.38);
+  const musicTopRgb = mixRgb(musicBgRgb, [255, 255, 255], isMatte ? 0.07 : musicLum > 0.72 ? 0.28 : 0.2);
+  const musicBottomRgb = mixRgb(musicBgRgb, [0, 0, 0], isMatte ? 0.09 : musicLum < 0.08 ? 0.2 : 0.38);
   const musicFg = contrastText(musicBgRgb, autoContrast);
 
   // 6) Logo F. (--logo-bg)
@@ -681,7 +720,6 @@ export function applyThemeToDocument(
   const logoFgBrightRgb = mixRgb(logoFgRgb, [255, 255, 255], 0.42);
   const logoFgDeepRgb = mixRgb(logoFgRgb, [0, 0, 0], 0.32);
 
-  // Secondary logo labels ("Paradise" & "Music Player") stay crisp warm gold/amber on any badge color
   const logoSubHex = logoBgLum > 0.62 ? '#b45309' : '#fbbf24';
   const logoSubBg =
     logoBgLum > 0.62 ? 'rgba(15, 23, 42, 0.78)' : 'rgba(4, 8, 16, 0.64)';
@@ -691,13 +729,13 @@ export function applyThemeToDocument(
   const logoFgStroke =
     logoBgLum > 0.52 ? 'rgba(15, 23, 42, 0.55)' : 'rgba(0, 0, 0, 0.32)';
 
-  // ---- Primary requested --sp-* CSS variables ----
+  // Primary --sp-* tokens
   root.style.setProperty('--sp-active', rgbToHex(activeRgb));
   root.style.setProperty('--sp-active-bright', rgbToHex(activeBrightRgb));
   root.style.setProperty('--sp-active-dark', rgbToHex(activeDarkRgb));
   root.style.setProperty('--sp-active-contrast', activeContrast.text);
   root.style.setProperty('--sp-active-soft', rgba(activeRgb, 0.22));
-  root.style.setProperty('--sp-active-glow', rgba(activeRgb, 0.58));
+  root.style.setProperty('--sp-active-glow', rgba(activeRgb, 0.55));
 
   root.style.setProperty('--sp-passive', rgbToHex(passiveRgb));
   root.style.setProperty('--sp-passive-top', rgbToHex(passiveTopRgb));
@@ -705,14 +743,14 @@ export function applyThemeToDocument(
   root.style.setProperty('--sp-passive-contrast', passiveContrast.text);
   root.style.setProperty(
     '--sp-passive-border',
-    passiveLum > 0.55 ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.3)'
+    passiveLum > 0.55 ? 'rgba(15, 23, 42, 0.24)' : 'rgba(255, 255, 255, 0.26)'
   );
 
   root.style.setProperty('--sp-frame', rgbToHex(frameRgb));
   root.style.setProperty('--sp-frame-top', rgbToHex(frameTopRgb));
   root.style.setProperty('--sp-frame-bottom', rgbToHex(frameBottomRgb));
-  root.style.setProperty('--sp-frame-border', rgba(frameBorderRgb, 0.68));
-  root.style.setProperty('--sp-frame-soft-border', rgba(frameBorderRgb, 0.36));
+  root.style.setProperty('--sp-frame-border', rgba(frameBorderRgb, 0.6));
+  root.style.setProperty('--sp-frame-soft-border', rgba(frameBorderRgb, 0.32));
   root.style.setProperty('--sp-frame-text', frameContrast.text);
   root.style.setProperty('--sp-frame-muted', frameContrast.muted);
 
@@ -735,7 +773,7 @@ export function applyThemeToDocument(
   root.style.setProperty('--sp-music-bg-bottom', rgbToHex(musicBottomRgb));
   root.style.setProperty('--sp-music-fg', musicFg.text);
 
-  // ---- Logo CSS variables ----
+  // Logo variables
   root.style.setProperty('--logo-bg', rgbToHex(logoBgRgb));
   root.style.setProperty('--logo-bg-top', rgbToHex(logoBgTopRgb));
   root.style.setProperty('--logo-bg-bottom', rgbToHex(logoBgBottomRgb));
@@ -748,7 +786,7 @@ export function applyThemeToDocument(
   root.style.setProperty('--logo-sub-bg', logoSubBg);
   root.style.setProperty('--logo-sub-border', logoSubBorder);
 
-  // ---- Backwards-compatible aliases pointing directly at --sp-* tokens ----
+  // Aliases
   root.style.setProperty('--color-aktif', rgbToHex(activeRgb));
   root.style.setProperty('--color-pasif', rgbToHex(passiveRgb));
   root.style.setProperty('--color-cerceve', rgbToHex(frameRgb));
@@ -756,40 +794,16 @@ export function applyThemeToDocument(
   root.style.setProperty('--color-logo-f', rgbToHex(logoBgRgb));
   root.style.setProperty('--color-logo-r', rgbToHex(logoFgRgb));
 
-  root.style.setProperty('--theme-bg', rgbToHex(bgRgb));
-  root.style.setProperty('--theme-bg-top', rgbToHex(bgTopRgb));
-  root.style.setProperty('--theme-surface', rgbToHex(surfaceTopRgb));
-  root.style.setProperty('--theme-surface-bottom', rgbToHex(surfaceBottomRgb));
-  root.style.setProperty('--theme-surface-glass', rgba(surfaceBottomRgb, 0.92));
-  root.style.setProperty('--theme-surface-elevated', rgbToHex(passiveTopRgb));
-  root.style.setProperty('--theme-topbar', rgbToHex(frameTopRgb));
-  root.style.setProperty('--theme-topbar-bottom', rgbToHex(frameBottomRgb));
-  root.style.setProperty('--theme-topbar-text', frameContrast.text);
-  root.style.setProperty('--theme-active', rgbToHex(activeRgb));
-  root.style.setProperty('--theme-active-dark', rgbToHex(activeDarkRgb));
-  root.style.setProperty('--theme-active-bright', rgbToHex(activeBrightRgb));
-  root.style.setProperty('--theme-active-contrast', activeContrast.text);
-  root.style.setProperty('--theme-active-soft', rgba(activeRgb, 0.2));
-  root.style.setProperty('--theme-active-glow', rgba(activeRgb, 0.58));
-  root.style.setProperty('--theme-inactive', passiveContrast.text);
-  root.style.setProperty('--theme-text', bgContrast.text);
-  root.style.setProperty('--theme-text-muted', bgContrast.muted);
-  root.style.setProperty('--theme-border', rgba(frameBorderRgb, 0.42));
-  root.style.setProperty('--theme-border-strong', rgba(frameBorderRgb, 0.72));
-  root.style.setProperty('--theme-hover', rgba(activeRgb, 0.14));
-  root.style.setProperty('--theme-hover-strong', rgba(activeRgb, 0.22));
-  root.style.setProperty(
-    '--theme-track',
-    bgLum > 0.55 ? 'rgba(15, 23, 42, 0.2)' : 'rgba(255, 255, 255, 0.18)'
-  );
   root.style.setProperty('--theme-logo-bg-top', rgbToHex(logoBgTopRgb));
   root.style.setProperty('--theme-logo-bg-bottom', rgbToHex(logoBgBottomRgb));
   root.style.setProperty('--theme-logo-glow', rgba(logoFgRgb, 0.72));
   root.style.setProperty('--theme-logo-bright', rgbToHex(logoFgBrightRgb));
 
-  // Global 3-mode switch: 'glossy' | 'matte' | 'classic2d'
-  root.dataset.uiMode = uiMode;
-  root.dataset.style3d = uiMode === 'classic2d' ? 'false' : 'true';
+  // Two independent visual physics axes on document root
+  root.dataset.surface = surface;
+  root.dataset.dimension = dimension;
+  root.dataset.uiMode = deriveUiMode(surface, dimension);
+  root.dataset.style3d = dimension === '3d' ? 'true' : 'false';
   root.dataset.bgTone = bgContrast.isLight ? 'light' : 'dark';
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');

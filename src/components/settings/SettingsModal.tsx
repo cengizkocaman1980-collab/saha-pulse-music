@@ -1,5 +1,4 @@
 import {
-  Check,
   ChevronRight,
   Globe,
   Info,
@@ -10,15 +9,16 @@ import {
   Timer,
   Type,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getHighResRgb, rgbToHex } from '../../lib/theme';
 import type {
   CustomTheme,
+  DimensionMode,
   LockableChannelKey,
+  SurfaceMode,
   ThemeSettings,
   TubeChannelKey,
   TypographySettings,
-  UiMode,
 } from '../../lib/theme';
 import ModalHeader from '../ModalHeader';
 import SahaPulseLogo from '../SahaPulseLogo';
@@ -43,7 +43,8 @@ interface Props {
   onChangeChannel: (key: TubeChannelKey, pos: number) => void;
   onToggleSingleChannel: (key: LockableChannelKey) => void;
   onToggleMasterLock: () => void;
-  onToggleUiMode: (mode: Exclude<UiMode, 'glossy'>) => void;
+  onSetSurface: (surface: SurfaceMode) => void;
+  onSetDimension: (dimension: DimensionMode) => void;
   onChangeMenuBg: (pos: number) => void;
   onStepActiveChannel: (delta: number) => void;
   onSaveTheme: () => void;
@@ -110,7 +111,8 @@ export default function SettingsModal({
   onChangeChannel,
   onToggleSingleChannel,
   onToggleMasterLock,
-  onToggleUiMode,
+  onSetSurface,
+  onSetDimension,
   onChangeMenuBg,
   onStepActiveChannel,
   onSaveTheme,
@@ -131,7 +133,16 @@ export default function SettingsModal({
 }: Props) {
   const [view, setView] = useState<SettingsViewId>('menu');
   const [helpOpen, setHelpOpen] = useState(false);
-  const [savedToast, setSavedToast] = useState(false);
+  const [saveFlash, setSaveFlash] = useState(false);
+  const saveFlashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveFlashTimerRef.current != null) {
+        window.clearTimeout(saveFlashTimerRef.current);
+      }
+    };
+  }, []);
 
   // Reset contextual help closed whenever modal opens/closes or sub-view changes
   useEffect(() => {
@@ -153,8 +164,14 @@ export default function SettingsModal({
   const handleBottomSave = () => {
     onSaveTheme();
     onSaveTypography();
-    setSavedToast(true);
-    window.setTimeout(() => setSavedToast(false), 1500);
+    setSaveFlash(true);
+    if (saveFlashTimerRef.current != null) {
+      window.clearTimeout(saveFlashTimerRef.current);
+    }
+    saveFlashTimerRef.current = window.setTimeout(() => {
+      setSaveFlash(false);
+      saveFlashTimerRef.current = null;
+    }, 300);
   };
 
   // Appearance console takes over the entire screen with NO double header / NO double logo
@@ -172,7 +189,8 @@ export default function SettingsModal({
           onChangeChannel={onChangeChannel}
           onToggleSingleChannel={onToggleSingleChannel}
           onToggleMasterLock={onToggleMasterLock}
-          onToggleUiMode={onToggleUiMode}
+          onSetSurface={onSetSurface}
+          onSetDimension={onSetDimension}
           onChangeMenuBg={onChangeMenuBg}
           onStepActiveChannel={onStepActiveChannel}
           onSave={onSaveTheme}
@@ -521,24 +539,17 @@ export default function SettingsModal({
 
         {/* Bottom-right icon-only big filled 3D colored disket Save button */}
         <div className="pointer-events-none absolute inset-x-0 bottom-3 flex items-center justify-end gap-2 px-3.5">
-          {savedToast && (
-            <span className="glass-3d-pill-badge toast-enter flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold">
-              <Check size={14} /> Kaydedildi
-            </span>
-          )}
           <button
             type="button"
             onClick={handleBottomSave}
-            className="sp-save-disk-btn pointer-events-auto flex h-13 w-13 items-center justify-center rounded-2xl active:scale-95"
+            className={`sp-save-disk-btn pointer-events-auto flex items-center justify-center rounded-2xl active:scale-95 ${
+              saveFlash ? 'sp-save-flash' : ''
+            }`}
             style={{ width: '54px', height: '54px' }}
             aria-label="Ayarları kaydet"
             title="Kaydet"
           >
-            {savedToast ? (
-              <Check size={24} strokeWidth={2.8} />
-            ) : (
-              <Save size={24} strokeWidth={2.2} />
-            )}
+            <Save size={24} strokeWidth={2.2} />
           </button>
         </div>
       </div>

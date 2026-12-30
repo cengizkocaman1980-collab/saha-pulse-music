@@ -31,6 +31,7 @@ import {
   applyThemeToDocument,
   applyTypographyToDocument,
   createDefaultTheme,
+  deriveUiMode,
   getNextCyclableTheme,
   loadCustomThemes,
   loadThemeSettings,
@@ -42,11 +43,12 @@ import {
 } from './lib/theme';
 import type {
   CustomTheme,
+  DimensionMode,
   LockableChannelKey,
+  SurfaceMode,
   ThemeSettings,
   TubeChannelKey,
   TypographySettings,
-  UiMode,
 } from './lib/theme';
 import { APP_VERSION, useAutoUpdate } from './lib/useAutoUpdate';
 
@@ -154,10 +156,19 @@ export default function App() {
     setThemeSettings((prev) => ({ ...prev, masterLocked: !prev.masterLocked }));
   }, []);
 
-  const toggleUiMode = useCallback((mode: Exclude<UiMode, 'glossy'>) => {
+  const setSurface = useCallback((surface: SurfaceMode) => {
     setThemeSettings((prev) => ({
       ...prev,
-      uiMode: prev.uiMode === mode ? 'glossy' : mode,
+      surface,
+      uiMode: deriveUiMode(surface, prev.dimension),
+    }));
+  }, []);
+
+  const setDimension = useCallback((dimension: DimensionMode) => {
+    setThemeSettings((prev) => ({
+      ...prev,
+      dimension,
+      uiMode: deriveUiMode(prev.surface, dimension),
     }));
   }, []);
 
@@ -207,7 +218,9 @@ export default function App() {
         name: name.trim(),
         channels: { ...themeSettings.channels },
         menuBg: themeSettings.menuBg,
-        uiMode: themeSettings.uiMode,
+        surface: themeSettings.surface,
+        dimension: themeSettings.dimension,
+        uiMode: deriveUiMode(themeSettings.surface, themeSettings.dimension),
         createdAt: Date.now(),
       };
       setCustomThemes((prev) => {
@@ -222,19 +235,31 @@ export default function App() {
       }));
       showThemeToast(`Kaydedildi: ${newItem.name}`, false);
     },
-    [themeSettings.channels, themeSettings.menuBg, themeSettings.uiMode, showThemeToast]
+    [
+      themeSettings.channels,
+      themeSettings.menuBg,
+      themeSettings.surface,
+      themeSettings.dimension,
+      showThemeToast,
+    ]
   );
 
   const applyCustomTheme = useCallback(
     (item: CustomTheme) => {
-      setThemeSettings((prev) => ({
-        ...prev,
-        activeThemeId: `custom:${item.id}`,
-        activeThemeName: item.name,
-        channels: { ...item.channels },
-        menuBg: item.menuBg,
-        uiMode: item.uiMode ?? prev.uiMode,
-      }));
+      setThemeSettings((prev) => {
+        const surface = item.surface ?? prev.surface;
+        const dimension = item.dimension ?? prev.dimension;
+        return {
+          ...prev,
+          activeThemeId: `custom:${item.id}`,
+          activeThemeName: item.name,
+          channels: { ...item.channels },
+          menuBg: item.menuBg,
+          surface,
+          dimension,
+          uiMode: deriveUiMode(surface, dimension),
+        };
+      });
       showThemeToast(`Tema: ${item.name}`, false);
     },
     [showThemeToast]
@@ -262,13 +287,17 @@ export default function App() {
     const next = getNextCyclableTheme(themeSettings.activeThemeId, customThemes);
     setThemeSettings((prev) => {
       if (prev.masterLocked) return prev;
+      const surface = next.surface ?? prev.surface;
+      const dimension = next.dimension ?? prev.dimension;
       return {
         ...prev,
         activeThemeId: next.id,
         activeThemeName: next.label,
         channels: { ...next.channels },
         menuBg: next.menuBg,
-        uiMode: next.uiMode ?? prev.uiMode,
+        surface,
+        dimension,
+        uiMode: deriveUiMode(surface, dimension),
       };
     });
     showThemeToast(`Tema: ${next.label}`, false);
@@ -520,14 +549,11 @@ export default function App() {
                       aria-label="Geri"
                     >
                       <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 16 16"
-                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                        className="h-[18px] w-[18px] -translate-x-[1px]"
                         aria-hidden="true"
-                        className="-translate-x-[1px]"
                       >
-                        <path d="M12.2 2.2a1 1 0 0 1 0 11.6L12.2 13.8a1 1 0 0 1-1.52.85L2.4 9.05a1.25 1.25 0 0 1 0-2.1L10.68 1.35a1 1 0 0 1 1.52.85Z" />
+                        <polygon points="16,5 6,12 16,19" fill="currentColor" />
                       </svg>
                     </button>
                     <h1
@@ -782,7 +808,8 @@ export default function App() {
         onChangeChannel={changeChannel}
         onToggleSingleChannel={toggleSingleChannel}
         onToggleMasterLock={toggleMasterLock}
-        onToggleUiMode={toggleUiMode}
+        onSetSurface={setSurface}
+        onSetDimension={setDimension}
         onChangeMenuBg={changeMenuBg}
         onStepActiveChannel={stepActiveChannel}
         onSaveTheme={saveTheme}

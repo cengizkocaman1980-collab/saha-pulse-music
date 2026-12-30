@@ -1,5 +1,5 @@
-import { Check, Lock, Minus, Plus, RotateCcw, Save, Unlock } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { Minus, Plus, RotateCcw, Save } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   COLOR_STEPS,
   MENU_FONU_GRADIENT,
@@ -10,10 +10,11 @@ import {
 } from '../../lib/theme';
 import type {
   CustomTheme,
+  DimensionMode,
   LockableChannelKey,
+  SurfaceMode,
   ThemeSettings,
   TubeChannelKey,
-  UiMode,
 } from '../../lib/theme';
 import SahaPulseLogo from '../SahaPulseLogo';
 import { spConfirm } from '../ui/SpDialog';
@@ -26,7 +27,8 @@ interface Props {
   onChangeChannel: (key: TubeChannelKey, pos: number) => void;
   onToggleSingleChannel: (key: LockableChannelKey) => void;
   onToggleMasterLock: () => void;
-  onToggleUiMode: (mode: Exclude<UiMode, 'glossy'>) => void;
+  onSetSurface: (surface: SurfaceMode) => void;
+  onSetDimension: (dimension: DimensionMode) => void;
   onChangeMenuBg: (pos: number) => void;
   onStepActiveChannel: (delta: number) => void;
   onSave: () => void;
@@ -43,7 +45,8 @@ export default function AppearanceSection({
   onChangeChannel,
   onToggleSingleChannel,
   onToggleMasterLock,
-  onToggleUiMode,
+  onSetSurface,
+  onSetDimension,
   onChangeMenuBg,
   onStepActiveChannel,
   onSave,
@@ -53,10 +56,19 @@ export default function AppearanceSection({
   onApplyCustomTheme,
   onDeleteCustomTheme,
 }: Props) {
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [saveFlash, setSaveFlash] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const menuTrackRef = useRef<HTMLDivElement>(null);
   const menuDraggingRef = useRef(false);
+  const saveFlashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveFlashTimerRef.current != null) {
+        window.clearTimeout(saveFlashTimerRef.current);
+      }
+    };
+  }, []);
 
   // Strict single active channel rule across all 7 channels (6 vertical + M.Fonu)
   const menuUnlocked =
@@ -108,8 +120,14 @@ export default function AppearanceSection({
 
   const handleSaveClick = () => {
     onSave();
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 1600);
+    setSaveFlash(true);
+    if (saveFlashTimerRef.current != null) {
+      window.clearTimeout(saveFlashTimerRef.current);
+    }
+    saveFlashTimerRef.current = window.setTimeout(() => {
+      setSaveFlash(false);
+      saveFlashTimerRef.current = null;
+    }, 300);
   };
 
   const handleResetClick = async () => {
@@ -122,25 +140,66 @@ export default function AppearanceSection({
     if (ok) onReset();
   };
 
-  const isMatte = settings.uiMode === 'matte';
-  const isClassic2d = settings.uiMode === 'classic2d';
+  const isMatte = settings.surface === 'matte';
+  const isGlossy = settings.surface === 'glossy';
+  const is2d = settings.dimension === '2d';
+  const is3d = settings.dimension === '3d';
 
   return (
     <div className="flex h-full min-h-0 flex-col p-1.5 sm:p-2">
       {/* Double-framed dark metallic 3D hardware mixer console — fills entire screen without double header */}
       <div className="glass-3d-console-outer flex h-full min-h-0 flex-col rounded-[26px] p-1.5 sm:p-2">
         <div className="glass-3d-console-inner flex h-full min-h-0 flex-col gap-2.5 rounded-[20px] p-2 sm:gap-3 sm:p-3.5">
-          {/* A) TOP DARK CONTROL BAR: [Left: Live Logo] [Center: M.Fonu rainbow slider] [Right: M.Fonu switch] */}
-          <div className="glass-3d-inset flex flex-shrink-0 items-center gap-2.5 rounded-2xl px-2 py-2 sm:gap-3 sm:px-3">
-            {/* 1. Left: Live 3D Logo opens Custom Themes modal */}
+          {/* A) TOP CONTROL BAR: [Logo] [Tema Kilidi Bezel Slot] [2-row Grid: M.Fonu tube + switch / label] */}
+          <div className="glass-3d-inset flex flex-shrink-0 items-center gap-2 rounded-2xl px-2 py-2 sm:gap-2.5 sm:px-3">
+            {/* 1. Far Left: Live 3D Logo opens Custom Themes modal */}
             <SahaPulseLogo
               onClick={() => setCustomModalOpen(true)}
               ariaLabel="Özel Tema Kaydet ve Temalarım"
               title="Özel tema kaydet / temalarım"
             />
 
-            {/* 2. Center: Horizontal 3D glass rainbow tube + centered M.Fonu label underneath */}
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+            {/* 2. Right next to logo: Tema Kilidi inside wide recessed 3D bezel housing */}
+            <button
+              type="button"
+              onClick={onToggleMasterLock}
+              aria-pressed={settings.masterLocked}
+              aria-label={`Tema kilidi ${settings.masterLocked ? 'açık' : 'kapalı'}`}
+              title={settings.masterLocked ? 'Tema kilidini kapat' : 'Tema kilidini aç'}
+              className="sp-lock-slot flex-shrink-0 active:scale-95"
+            >
+              <span
+                className={`relative flex h-[18px] w-[36px] items-center rounded-full px-[2px] transition-all ${
+                  settings.masterLocked
+                    ? 'glass-3d-toggle-neon'
+                    : 'glass-3d-toggle-off'
+                }`}
+              >
+                <span
+                  className="glass-3d-knob h-[13px] w-[13px] rounded-full transition-transform duration-150"
+                  style={{
+                    transform: settings.masterLocked
+                      ? 'translateX(17px)'
+                      : 'translateX(0px)',
+                  }}
+                />
+              </span>
+              <span
+                className="whitespace-nowrap text-[9.5px] font-bold leading-none"
+                style={{
+                  color: settings.masterLocked ? '#4ade80' : '#cbd5e1',
+                  textShadow: settings.masterLocked
+                    ? '0 0 7px rgba(34,197,94,0.65)'
+                    : 'none',
+                }}
+              >
+                Tema Kilidi
+              </span>
+            </button>
+
+            {/* 3 & 4. Right: 2-row CSS Grid aligning M.Fonu rainbow tube & toggle switch on exact same midline */}
+            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+              {/* Row 1, Col 1: Horizontal rainbow M.Fonu slider */}
               <div
                 ref={menuTrackRef}
                 role="slider"
@@ -199,8 +258,31 @@ export default function AppearanceSection({
                   }}
                 />
               </div>
+
+              {/* Row 1, Col 2: Recessed-bezel M.Fonu capsule toggle switch (textless) */}
+              <div className="sp-switch-bezel flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onToggleSingleChannel('menuBg')}
+                  disabled={settings.masterLocked}
+                  aria-label={`M.Fonu kanalı ${menuUnlocked ? 'açık' : 'kilitli'}`}
+                  aria-pressed={menuUnlocked}
+                  className={`relative flex h-[18px] w-[36px] items-center rounded-full px-[2px] transition-all active:scale-95 disabled:opacity-50 ${
+                    menuUnlocked ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
+                  }`}
+                >
+                  <span
+                    className="glass-3d-knob h-[13px] w-[13px] rounded-full transition-transform duration-150"
+                    style={{
+                      transform: menuUnlocked ? 'translateX(17px)' : 'translateX(0px)',
+                    }}
+                  />
+                </button>
+              </div>
+
+              {/* Row 2, Col 1: Centered M.Fonu label directly underneath tube */}
               <span
-                className="text-[10.5px] font-bold leading-none"
+                className="text-center text-[10px] font-bold leading-none"
                 style={{
                   color: menuUnlocked ? '#4ade80' : '#cbd5e1',
                   textShadow: menuUnlocked ? '0 0 7px rgba(34,197,94,0.65)' : 'none',
@@ -208,96 +290,66 @@ export default function AppearanceSection({
               >
                 M.Fonu
               </span>
-            </div>
 
-            {/* 3. Right: Separate recessed-bezel capsule lock switch (no text) */}
-            <div className="sp-switch-bezel flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => onToggleSingleChannel('menuBg')}
-                disabled={settings.masterLocked}
-                aria-label={`M.Fonu kanalı ${menuUnlocked ? 'açık' : 'kilitli'}`}
-                aria-pressed={menuUnlocked}
-                className={`relative flex h-[18px] w-[36px] items-center rounded-full px-[2px] transition-all active:scale-95 disabled:opacity-50 ${
-                  menuUnlocked ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
-                }`}
-              >
-                <span
-                  className="glass-3d-knob h-[13px] w-[13px] rounded-full transition-transform duration-150"
-                  style={{
-                    transform: menuUnlocked ? 'translateX(17px)' : 'translateX(0px)',
-                  }}
-                />
-              </button>
+              {/* Row 2, Col 2: Empty spacer keeping Row 1 switch aligned with tube midline */}
+              <span aria-hidden="true" />
             </div>
           </div>
 
-          {/* B) SLIM 3-MODE CAPSULE STRIP: Tema Kilidi | Mat Görünüm | Klasik 2D */}
-          <div className="grid flex-shrink-0 grid-cols-3 gap-1.5 sm:gap-2">
-            {/* 1. Tema Kilidi */}
-            <button
-              type="button"
-              onClick={onToggleMasterLock}
-              aria-pressed={settings.masterLocked}
-              className="glass-3d-btn flex min-h-[34px] items-center justify-center gap-1 rounded-full px-1.5 py-1 text-[10.5px] font-bold leading-none sm:text-[11px]"
-              style={
-                settings.masterLocked
-                  ? {
-                      background:
-                        'linear-gradient(180deg, #4ade80 0%, #16a34a 55%, #14532d 100%)',
-                      color: '#03200f',
-                      borderColor: 'rgba(187,247,208,0.9)',
-                      boxShadow:
-                        '0 0 12px rgba(34,197,94,0.82), inset 0 1.5px 1px rgba(255,255,255,0.72)',
-                    }
-                  : { color: 'var(--sp-passive-contrast)' }
-              }
-            >
-              {settings.masterLocked ? (
-                <Lock size={11} strokeWidth={2.7} className="flex-shrink-0" />
-              ) : (
-                <Unlock size={11} strokeWidth={2.5} className="flex-shrink-0 opacity-80" />
-              )}
-              <span className="whitespace-nowrap">Tema Kilidi</span>
-            </button>
+          {/* B) COMPACT DUAL-AXIS MODE STRIP: [Mat | Parlak]  |  [2D | 3D] */}
+          <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Left pair: Surface axis (Mat / Parlak) */}
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onSetSurface('matte')}
+                aria-pressed={isMatte}
+                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[12px] font-bold leading-none sm:text-[13px] ${
+                  isMatte ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                Mat
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetSurface('glossy')}
+                aria-pressed={isGlossy}
+                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[12px] font-bold leading-none sm:text-[13px] ${
+                  isGlossy ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                Parlak
+              </button>
+            </div>
 
-            {/* 2. Mat Görünüm */}
-            <button
-              type="button"
-              onClick={() => onToggleUiMode('matte')}
-              aria-pressed={isMatte}
-              className={`glass-3d-btn flex min-h-[34px] items-center justify-center gap-1 rounded-full px-1.5 py-1 text-[10.5px] font-bold leading-none sm:text-[11px] ${
-                isMatte ? 'glass-3d-btn-active' : ''
-              }`}
-            >
-              <span
-                className="h-2.5 w-2.5 flex-shrink-0 rounded-full border border-white/75"
-                style={{
-                  backgroundColor: isMatte ? '#4ade80' : '#94a3b8',
-                  boxShadow: isMatte ? '0 0 7px #4ade80' : 'none',
-                }}
-              />
-              <span className="whitespace-nowrap">Mat Görünüm</span>
-            </button>
+            <span
+              aria-hidden="true"
+              className="h-5 w-px flex-shrink-0 bg-white/15"
+            />
 
-            {/* 3. Klasik 2D */}
-            <button
-              type="button"
-              onClick={() => onToggleUiMode('classic2d')}
-              aria-pressed={isClassic2d}
-              className={`glass-3d-btn flex min-h-[34px] items-center justify-center gap-1 rounded-full px-1.5 py-1 text-[10.5px] font-bold leading-none sm:text-[11px] ${
-                isClassic2d ? 'glass-3d-btn-active' : ''
-              }`}
-            >
-              <span
-                className="h-2.5 w-2.5 flex-shrink-0 rounded-full border border-white/75"
-                style={{
-                  backgroundColor: isClassic2d ? '#38bdf8' : '#3b82f6',
-                  boxShadow: isClassic2d ? '0 0 7px #38bdf8' : 'none',
-                }}
-              />
-              <span className="whitespace-nowrap">Klasik 2D</span>
-            </button>
+            {/* Right pair: Dimension axis (2D / 3D) */}
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onSetDimension('2d')}
+                aria-pressed={is2d}
+                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[12px] font-bold leading-none sm:text-[13px] ${
+                  is2d ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                2D
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetDimension('3d')}
+                aria-pressed={is3d}
+                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[12px] font-bold leading-none sm:text-[13px] ${
+                  is3d ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                3D
+              </button>
+            </div>
           </div>
 
           {/* C + D) 6 RECESSED-BEZEL TOGGLES & 6 TALL THIN 3D GLASS TUBES */}
@@ -318,32 +370,29 @@ export default function AppearanceSection({
             </div>
           </div>
 
-          {/* E) BOTTOM ACTION BAR: 5 icon-only 3D square metallic buttons in 2 groups */}
+          {/* E) BOTTOM ACTION BAR: 5 icon-only 3D square metallic buttons in 2 groups (no toast badge, no icon swap) */}
           <div className="flex flex-shrink-0 items-center justify-between gap-2 pt-0.5">
-            {/* Left Group: Filled triangle Back + Reset */}
+            {/* Left Group: Symmetrical filled left-pointing triangle Back + Reset */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onBack}
-                className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-2xl"
+                className="glass-3d-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl"
                 aria-label="Geri"
                 title="Geri"
               >
                 <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 16 16"
-                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                  className="h-[18px] w-[18px] -translate-x-[1px]"
                   aria-hidden="true"
-                  className="-translate-x-[1px]"
                 >
-                  <path d="M12.2 2.2a1 1 0 0 1 0 11.6L12.2 13.8a1 1 0 0 1-1.52.85L2.4 9.05a1.25 1.25 0 0 1 0-2.1L10.68 1.35a1 1 0 0 1 1.52.85Z" />
+                  <polygon points="16,5 6,12 16,19" fill="currentColor" />
                 </svg>
               </button>
               <button
                 type="button"
                 onClick={() => void handleResetClick()}
-                className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-2xl"
+                className="glass-3d-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl"
                 aria-label="Varsayılana Sıfırla"
                 title="Varsayılana Sıfırla"
               >
@@ -351,20 +400,13 @@ export default function AppearanceSection({
               </button>
             </div>
 
-            {/* Subtle saved toast badge in center gap */}
-            {savedNotice && (
-              <span className="glass-3d-pill-badge toast-enter flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold leading-none">
-                <Check size={12} /> Kaydedildi
-              </span>
-            )}
-
             {/* Right Group: Fine Adjust - , + , Glowing filled 3D Save disket */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => onStepActiveChannel(-1 / 160)}
                 disabled={!hasUnlockedChannel}
-                className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-2xl disabled:opacity-45"
+                className="glass-3d-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl disabled:opacity-45"
                 aria-label="Hassas ayar azalt"
                 title="Hassas ayar (−)"
               >
@@ -374,7 +416,7 @@ export default function AppearanceSection({
                 type="button"
                 onClick={() => onStepActiveChannel(1 / 160)}
                 disabled={!hasUnlockedChannel}
-                className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-2xl disabled:opacity-45"
+                className="glass-3d-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl disabled:opacity-45"
                 aria-label="Hassas ayar artır"
                 title="Hassas ayar (+)"
               >
@@ -383,15 +425,13 @@ export default function AppearanceSection({
               <button
                 type="button"
                 onClick={handleSaveClick}
-                className="sp-save-disk-btn flex h-12 w-12 items-center justify-center rounded-2xl active:scale-95"
+                className={`sp-save-disk-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl active:scale-95 ${
+                  saveFlash ? 'sp-save-flash' : ''
+                }`}
                 aria-label="Temayı kaydet"
                 title="Kaydet"
               >
-                {savedNotice ? (
-                  <Check size={22} strokeWidth={2.8} />
-                ) : (
-                  <Save size={22} strokeWidth={2.2} />
-                )}
+                <Save size={22} strokeWidth={2.2} />
               </button>
             </div>
           </div>

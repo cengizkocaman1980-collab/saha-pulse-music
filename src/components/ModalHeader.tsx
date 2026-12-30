@@ -39,14 +39,11 @@ export default function ModalHeader({
           title="Geri"
         >
           <svg
-            width="15"
-            height="15"
-            viewBox="0 0 16 16"
-            fill="currentColor"
+            viewBox="0 0 24 24"
+            className="h-[18px] w-[18px] -translate-x-[1px]"
             aria-hidden="true"
-            className="block -translate-x-[1px]"
           >
-            <path d="M12.2 2.2a1 1 0 0 1 0 11.6L12.2 13.8a1 1 0 0 1-1.52.85L2.4 9.05a1.25 1.25 0 0 1 0-2.1L10.68 1.35a1 1 0 0 1 1.52.85Z" />
+            <polygon points="16,5 6,12 16,19" fill="currentColor" />
           </svg>
         </button>
 
