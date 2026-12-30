@@ -81,7 +81,7 @@ export default function AudioVisualizer({
       const rootEl = document.documentElement;
       const activeColor = rootEl.style.getPropertyValue('--sp-active').trim() || '#00d4ff';
       const musicBgColor = rootEl.style.getPropertyValue('--sp-music-bg').trim() || '#6b7688';
-      const is2d = rootEl.dataset.dimension === '2d';
+      const is2d = rootEl.dataset.dimension === 'modern';
 
       const bgRgb = parseHexColor(musicBgColor);
       const actRgb = parseHexColor(activeColor);

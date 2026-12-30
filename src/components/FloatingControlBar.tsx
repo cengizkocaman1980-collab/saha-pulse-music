@@ -241,10 +241,10 @@ export default function FloatingControlBar({
         onClick={runAction(onToggleMute)}
         aria-label={isMuted ? 'Sesi aç' : 'Sesi kapat'}
         title={isMuted ? 'Sesi aç' : 'Sesi kapat'}
-        className="flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full text-white transition-transform hover:bg-white/15 active:scale-90"
+        className="glass-3d-btn flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full"
         style={isMuted ? { color: '#fb7185' } : undefined}
       >
-        {isMuted ? <VolumeX size={17} strokeWidth={2.4} /> : <Volume2 size={17} strokeWidth={2.4} />}
+        {isMuted ? <VolumeX size={16} strokeWidth={2.4} /> : <Volume2 size={16} strokeWidth={2.4} />}
       </button>
 
       {/* 2. Previous */}
@@ -254,9 +254,9 @@ export default function FloatingControlBar({
         disabled={!hasTrack}
         aria-label="Önceki parça"
         title="Önceki"
-        className="flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full text-white transition-transform hover:bg-white/15 active:scale-90 disabled:opacity-45"
+        className="glass-3d-btn flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full disabled:opacity-45"
       >
-        <SkipBack size={16} className="fill-current" />
+        <SkipBack size={15} className="fill-current" />
       </button>
 
       {/* 3. Play / Pause */}
@@ -265,24 +265,14 @@ export default function FloatingControlBar({
         onClick={runAction(onTogglePlay)}
         aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
         title={isPlaying ? 'Duraklat' : 'Oynat'}
-        className="flex h-[34px] w-[36px] flex-shrink-0 items-center justify-center rounded-full transition-transform hover:brightness-110 active:scale-90"
-        style={
-          isPlaying
-            ? {
-                backgroundColor: 'var(--sp-active)',
-                color: 'var(--sp-active-contrast)',
-                boxShadow: '0 0 10px var(--sp-active-glow)',
-              }
-            : {
-                backgroundColor: 'rgba(255, 255, 255, 0.16)',
-                color: '#ffffff',
-              }
-        }
+        className={`glass-3d-btn flex h-[34px] w-[36px] flex-shrink-0 items-center justify-center rounded-full ${
+          isPlaying ? 'glass-3d-btn-active' : ''
+        }`}
       >
         {isPlaying ? (
-          <Pause size={17} className="fill-current" />
+          <Pause size={16} className="fill-current" />
         ) : (
-          <Play size={17} className="translate-x-[1px] fill-current" />
+          <Play size={16} className="translate-x-[1px] fill-current" />
         )}
       </button>
 
@@ -293,9 +283,9 @@ export default function FloatingControlBar({
         disabled={!hasTrack}
         aria-label="Sonraki parça"
         title="Sonraki"
-        className="flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full text-white transition-transform hover:bg-white/15 active:scale-90 disabled:opacity-45"
+        className="glass-3d-btn flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full disabled:opacity-45"
       >
-        <SkipForward size={16} className="fill-current" />
+        <SkipForward size={15} className="fill-current" />
       </button>
     </div>
   );

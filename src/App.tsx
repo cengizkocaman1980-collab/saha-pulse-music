@@ -228,12 +228,20 @@ export default function App() {
         typeof obj.menuBg === 'number' && Number.isFinite(obj.menuBg)
           ? quantizePosition(obj.menuBg)
           : themeSettings.menuBg;
+      const rawDim: unknown = obj.dimension;
       const newItem: CustomTheme = {
         id: `ct_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
         name: typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : fallbackName,
         channels: nextChannels,
         menuBg: nextMenuBg,
-        dimension: obj.dimension === '2d' || obj.dimension === '3d' ? obj.dimension : undefined,
+        dimension:
+          rawDim === 'modern' || rawDim === 'mat' || rawDim === 'cam'
+            ? rawDim
+            : rawDim === '2d' || rawDim === 'classic2d'
+              ? 'modern'
+              : rawDim === '3d'
+                ? 'cam'
+                : undefined,
         createdAt: Date.now(),
       };
       setCustomThemes((prev) => {

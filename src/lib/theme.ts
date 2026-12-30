@@ -10,8 +10,8 @@ export type LockableChannelKey = TubeChannelKey | 'menuBg';
 
 export type PresetId = 'klasik' | 'karbon' | 'saha' | 'buzcam';
 
-/** Dimension axis: '3d' (Saha Pulse 3-layer thick glass) | '2d' (Modern flat) */
-export type DimensionMode = '3d' | '2d';
+/** Dimension axis: 'modern' (flat 2D) | 'mat' (velvety matte 3D) | 'cam' (high-gloss epoxy glass 3D) */
+export type DimensionMode = 'modern' | 'mat' | 'cam';
 
 export type FontWeightMode = 'normal' | 'bold';
 
@@ -50,7 +50,7 @@ export interface ThemeSettings extends ThemePaletteValues {
   unlockedChannel: LockableChannelKey | null;
   /** Master "Tema Kilidi" protecting both mixer tubes and main-screen logo preset cycling */
   masterLocked: boolean;
-  /** Visual mode: '3d' (Kalın Cam 3D) | '2d' (Modern düz) */
+  /** Visual mode: 'modern' (düz 2D) | 'mat' (kadife mat 3D) | 'cam' (parlak epoksi cam 3D) */
   dimension: DimensionMode;
 }
 
@@ -364,7 +364,7 @@ export function createDefaultTheme(): ThemeSettings {
     menuBg: karbon.menuBg,
     unlockedChannel: 'aktif',
     masterLocked: false,
-    dimension: '3d',
+    dimension: 'cam',
   };
 }
 
@@ -387,9 +387,18 @@ const VALID_CHANNELS = new Set<string>([
   'menuBg',
 ]);
 
-const VALID_DIMENSIONS = new Set<string>(['3d', '2d']);
+const VALID_DIMENSIONS = new Set<string>(['modern', 'mat', 'cam']);
 const VALID_WEIGHTS = new Set<string>(['normal', 'bold']);
 const VALID_FAMILIES = new Set<string>(['sans', 'serif', 'mono']);
+
+function normalizeDimension(raw: unknown, fallback: DimensionMode): DimensionMode {
+  if (typeof raw === 'string') {
+    if (VALID_DIMENSIONS.has(raw)) return raw as DimensionMode;
+    if (raw === '2d' || raw === 'classic2d') return 'modern';
+    if (raw === '3d') return 'cam';
+  }
+  return fallback;
+}
 
 export function loadThemeSettings(): ThemeSettings {
   try {
@@ -419,12 +428,12 @@ export function loadThemeSettings(): ThemeSettings {
           ? (parsed.unlockedChannel as LockableChannelKey)
           : defaults.unlockedChannel;
 
-    let dimension: DimensionMode = defaults.dimension;
-    if (typeof parsed.dimension === 'string' && VALID_DIMENSIONS.has(parsed.dimension)) {
-      dimension = parsed.dimension as DimensionMode;
-    } else if (parsed.uiMode === 'classic2d') {
-      dimension = '2d';
-    }
+    const dimension: DimensionMode =
+      parsed.dimension != null
+        ? normalizeDimension(parsed.dimension, defaults.dimension)
+        : parsed.uiMode === 'classic2d'
+          ? 'modern'
+          : defaults.dimension;
 
     return {
       activeThemeId:
@@ -487,9 +496,7 @@ export function loadCustomThemes(): CustomTheme[] {
               ? quantizePosition(item.menuBg)
               : defaults.menuBg,
           dimension:
-            typeof item.dimension === 'string' && VALID_DIMENSIONS.has(item.dimension)
-              ? (item.dimension as DimensionMode)
-              : undefined,
+            item.dimension != null ? normalizeDimension(item.dimension, 'cam') : undefined,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         };
       });
@@ -848,9 +855,9 @@ export function applyThemeToDocument(
   root.style.setProperty('--theme-logo-glow', rgba(logoFgRgb, 0.42));
   root.style.setProperty('--theme-logo-bright', rgbToHex(logoFgBrightRgb));
 
-  // Single dimension axis: '3d' (Saha Pulse thick glass) | '2d' (Modern flat)
+  // Three independent style modes: 'modern' (flat 2D) | 'mat' (velvety matte 3D) | 'cam' (high-gloss epoxy glass 3D)
   root.dataset.dimension = dimension;
-  root.dataset.style3d = dimension === '3d' ? 'true' : 'false';
+  root.dataset.style3d = dimension === 'modern' ? 'false' : 'true';
   root.dataset.bgTone = bgContrast.isLight ? 'light' : 'dark';
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');

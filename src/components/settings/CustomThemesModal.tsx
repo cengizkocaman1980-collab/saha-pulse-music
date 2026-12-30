@@ -10,7 +10,6 @@ import type {
 import { getHighResRgb, rgbToHex } from '../../lib/theme';
 import type { CustomTheme } from '../../lib/theme';
 import ScreenThemeBackdrop from '../ScreenThemeBackdrop';
-import SaveCheckIcon from '../ui/SaveCheckIcon';
 import { spAlert, spConfirm, spPrompt } from '../ui/SpDialog';
 
 type ModalTab = 'presets' | 'uploads' | 'import' | 'palettes';
@@ -403,7 +402,12 @@ export default function CustomThemesModal({
                   aria-label="Özel renk paletini kaydet"
                   title="Kaydet"
                 >
-                  <SaveCheckIcon size={20} />
+                  <span
+                    aria-hidden="true"
+                    className="text-[21px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.38)]"
+                  >
+                    💾
+                  </span>
                 </button>
               </div>
 

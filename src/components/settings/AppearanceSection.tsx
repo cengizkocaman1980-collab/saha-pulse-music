@@ -18,7 +18,6 @@ import type {
   UploadedScreenThemeMeta,
 } from '../../lib/screenThemes';
 import SahaPulseLogo from '../SahaPulseLogo';
-import SaveCheckIcon from '../ui/SaveCheckIcon';
 import { spConfirm } from '../ui/SpDialog';
 import ColorTube from './ColorTube';
 import CustomThemesModal from './CustomThemesModal';
@@ -188,8 +187,9 @@ export default function AppearanceSection({
     if (ok) onReset();
   };
 
-  const isModern = settings.dimension === '2d';
-  const is3d = settings.dimension === '3d';
+  const isModern = settings.dimension === 'modern';
+  const isMat = settings.dimension === 'mat';
+  const isCam = settings.dimension === 'cam';
 
   return (
     <div className="flex h-full min-h-0 flex-col p-1.5 sm:p-2">
@@ -318,42 +318,42 @@ export default function AppearanceSection({
             </div>
           </div>
 
-          {/* B) SECOND ROW: [Left: Compact 3D 🔒 / 🔓 emoji toggle]   [Right: Compact Modern | 3D] */}
-          <div className="flex flex-shrink-0 items-center justify-between gap-2">
-            {/* Compact 3D Lock Emoji Button (NO "Tema Kilidi" text) */}
+          {/* B) SECOND ROW: [Left: Bigger 3D 🔒 / 🔓 emoji toggle]   [Right: Compact Modern | Mat | Cam] */}
+          <div className="flex flex-shrink-0 items-center justify-between gap-1.5">
+            {/* Larger Lock Emoji Button (centered, unclipped) */}
             <button
               type="button"
               onClick={onToggleMasterLock}
               aria-pressed={settings.masterLocked}
               aria-label={settings.masterLocked ? 'Kilit kapalı' : 'Kilit açık'}
               title={settings.masterLocked ? 'Kilidi aç' : 'Kilitle'}
-              className={`glass-3d-btn flex h-[34px] w-[44px] flex-shrink-0 items-center justify-center rounded-xl text-[17px] leading-none ${
-                settings.masterLocked ? '' : ''
-              }`}
+              className="glass-3d-btn flex h-[38px] w-[46px] flex-shrink-0 items-center justify-center rounded-xl leading-none"
               style={
                 settings.masterLocked
                   ? {
                       background:
                         'linear-gradient(180deg, #4ade80 0%, #16a34a 52%, #0f5c2a 100%)',
-                      borderColor: 'rgba(187, 247, 208, 0.95)',
                       boxShadow:
-                        '0 0 14px rgba(34, 197, 94, 0.72), 0 4px 10px rgba(0, 0, 0, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.65)',
+                        '0 0 14px rgba(34, 197, 94, 0.68), 0 5px 12px rgba(0, 0, 0, 0.46)',
                     }
                   : undefined
               }
             >
-              <span aria-hidden="true" className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+              <span
+                aria-hidden="true"
+                className="text-[22px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.42)] sm:text-[24px]"
+              >
                 {settings.masterLocked ? '🔒' : '🔓'}
               </span>
             </button>
 
-            {/* Right: Compact Modern | 3D selector */}
-            <div className="flex flex-shrink-0 items-center gap-1.5">
+            {/* Right: 3 independent button modes (Modern | Mat | Cam) fitting 360px cleanly in ONE row */}
+            <div className="flex min-w-0 flex-shrink-0 items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
-                onClick={() => onSetDimension('2d')}
+                onClick={() => onSetDimension('modern')}
                 aria-pressed={isModern}
-                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-3 text-[12px] font-bold leading-none ${
+                className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold leading-none sm:px-3 sm:text-[12px] ${
                   isModern ? 'glass-3d-btn-active' : ''
                 }`}
               >
@@ -361,13 +361,23 @@ export default function AppearanceSection({
               </button>
               <button
                 type="button"
-                onClick={() => onSetDimension('3d')}
-                aria-pressed={is3d}
-                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-3.5 text-[12px] font-bold leading-none ${
-                  is3d ? 'glass-3d-btn-active' : ''
+                onClick={() => onSetDimension('mat')}
+                aria-pressed={isMat}
+                className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold leading-none sm:px-3 sm:text-[12px] ${
+                  isMat ? 'glass-3d-btn-active' : ''
                 }`}
               >
-                3D
+                Mat
+              </button>
+              <button
+                type="button"
+                onClick={() => onSetDimension('cam')}
+                aria-pressed={isCam}
+                className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold leading-none sm:px-3 sm:text-[12px] ${
+                  isCam ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                Cam
               </button>
             </div>
           </div>
@@ -507,7 +517,12 @@ export default function AppearanceSection({
                 aria-label="Temayı kaydet"
                 title="Kaydet"
               >
-                <SaveCheckIcon size={18} />
+                <span
+                  aria-hidden="true"
+                  className="text-[20px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.38)]"
+                >
+                  💾
+                </span>
               </button>
             </div>
           </div>

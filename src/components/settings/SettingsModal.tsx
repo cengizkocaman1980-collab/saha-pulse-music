@@ -24,7 +24,6 @@ import type {
 } from '../../lib/screenThemes';
 import ModalHeader from '../ModalHeader';
 import SahaPulseLogo from '../SahaPulseLogo';
-import SaveCheckIcon from '../ui/SaveCheckIcon';
 import AppearanceSection from './AppearanceSection';
 import TypographySection from './TypographySection';
 
@@ -589,7 +588,7 @@ export default function SettingsModal({
           )}
         </div>
 
-        {/* Dedicated non-overlapping bottom footer bar with clean monochrome Save button */}
+        {/* Dedicated non-overlapping bottom footer bar with prominent 💾 Save button */}
         <div
           className="flex flex-shrink-0 items-center justify-end border-t px-3.5 py-2.5"
           style={{ borderTopColor: 'var(--sp-frame-soft-border)' }}
@@ -603,7 +602,12 @@ export default function SettingsModal({
             aria-label="Ayarları kaydet"
             title="Kaydet"
           >
-            <SaveCheckIcon size={22} />
+            <span
+              aria-hidden="true"
+              className="text-[24px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.38)]"
+            >
+              💾
+            </span>
           </button>
         </div>
       </div>
