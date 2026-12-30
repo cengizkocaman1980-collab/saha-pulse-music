@@ -1,4 +1,4 @@
-import { Heart, MoreVertical, Play, Trash2, ListPlus } from 'lucide-react';
+import { Heart, ListPlus, MoreVertical, Play, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Track } from '../lib/db';
 import { formatTime } from '../lib/format';
@@ -34,9 +34,9 @@ export default function TrackRow({
       style={
         active
           ? {
-              borderColor: 'var(--theme-active)',
+              borderColor: 'var(--sp-active)',
               boxShadow:
-                '0 6px 14px rgba(0,0,0,0.65), 0 0 14px var(--theme-active-glow), inset 0 1.5px 1px rgba(255,255,255,0.48)',
+                '0 6px 14px rgba(0,0,0,0.45), 0 0 12px var(--sp-active-glow), inset 0 1.5px 1px rgba(255,255,255,0.42)',
             }
           : undefined
       }
@@ -48,15 +48,16 @@ export default function TrackRow({
       >
         <div
           className="glass-3d-icon-box relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl"
-          style={{ backgroundColor: 'var(--theme-surface-elevated)' }}
+          style={{
+            background:
+              'linear-gradient(180deg, var(--sp-music-bg-top), var(--sp-music-bg))',
+            color: 'var(--sp-music-fg)',
+          }}
         >
           {artworkUrl ? (
             <img src={artworkUrl} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div
-              className="flex h-full w-full items-center justify-center"
-              style={{ color: 'var(--theme-inactive)' }}
-            >
+            <div className="flex h-full w-full items-center justify-center">
               <Play size={16} />
             </div>
           )}
@@ -66,15 +67,15 @@ export default function TrackRow({
                 <div className="flex items-end gap-0.5">
                   <span
                     className="eq-bar h-2 w-0.5 animate-eq1"
-                    style={{ backgroundColor: 'var(--theme-active-bright)' }}
+                    style={{ backgroundColor: 'var(--sp-active-bright)' }}
                   />
                   <span
                     className="eq-bar h-3 w-0.5 animate-eq2"
-                    style={{ backgroundColor: 'var(--theme-active-bright)' }}
+                    style={{ backgroundColor: 'var(--sp-active-bright)' }}
                   />
                   <span
                     className="eq-bar h-1.5 w-0.5 animate-eq3"
-                    style={{ backgroundColor: 'var(--theme-active-bright)' }}
+                    style={{ backgroundColor: 'var(--sp-active-bright)' }}
                   />
                 </div>
               ) : (
@@ -85,15 +86,21 @@ export default function TrackRow({
         </div>
         <div className="min-w-0 flex-1">
           <p
-            className="truncate text-sm font-bold"
+            className="text-sm font-bold leading-snug line-clamp-1"
             style={{
-              color: active ? 'var(--theme-active-bright)' : 'var(--theme-text)',
+              color: active ? 'var(--sp-active)' : 'var(--sp-surface-text)',
             }}
           >
             {track.title}
           </p>
-          <p className="truncate text-xs" style={{ color: 'var(--theme-text-muted)' }}>
-            {subtitle ?? [track.artist || 'Bilinmeyen Sanatçı', track.album].filter(Boolean).join(' • ')}
+          <p
+            className="text-xs leading-tight line-clamp-1"
+            style={{ color: 'var(--sp-surface-muted)' }}
+          >
+            {subtitle ??
+              [track.artist || 'Bilinmeyen Sanatçı', track.album]
+                .filter(Boolean)
+                .join(' • ')}
             {subtitle ? '' : ` • ${formatTime(track.duration)}`}
           </p>
         </div>
@@ -107,14 +114,12 @@ export default function TrackRow({
         <Heart
           size={16}
           className={track.favorite ? 'fill-rose-500 text-rose-500' : ''}
-          style={track.favorite ? undefined : { color: 'var(--theme-inactive)' }}
         />
       </button>
 
       <button
         onClick={() => setMenuOpen((v) => !v)}
         className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
-        style={{ color: 'var(--theme-inactive)' }}
         aria-label="Seçenekler"
       >
         <MoreVertical size={16} />
@@ -129,7 +134,7 @@ export default function TrackRow({
                 setMenuOpen(false);
                 onAddToPlaylist();
               }}
-              className="glass-3d-btn mb-1 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white"
+              className="glass-3d-btn mb-1 flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
             >
               <ListPlus size={17} /> Oynatma listesine ekle
             </button>
@@ -138,7 +143,7 @@ export default function TrackRow({
                 setMenuOpen(false);
                 onDelete();
               }}
-              className="glass-3d-btn glass-3d-btn-danger flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
+              className="glass-3d-btn glass-3d-btn-danger flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
             >
               <Trash2 size={17} /> Şarkıyı sil
             </button>

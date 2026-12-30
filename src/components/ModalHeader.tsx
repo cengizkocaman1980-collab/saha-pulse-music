@@ -29,17 +29,18 @@ export default function ModalHeader({
           roundedTop ? 'rounded-t-3xl' : ''
         }`}
       >
-        {/* Left: 3D Back Button with Triangle Arrow */}
+        {/* Left: Filled triangle arrow 3D back button (never double) */}
         <button
           type="button"
           onClick={onBack}
-          className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-white"
+          className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl"
+          style={{ color: 'var(--sp-passive-contrast)' }}
           aria-label="Geri"
           title="Geri"
         >
           <svg
-            width="16"
-            height="16"
+            width="15"
+            height="15"
             viewBox="0 0 16 16"
             fill="currentColor"
             aria-hidden="true"
@@ -49,10 +50,10 @@ export default function ModalHeader({
           </svg>
         </button>
 
-        {/* Center: Screen Title */}
+        {/* Center: Title (zero ellipsis truncation) */}
         <h2
-          className="min-w-0 flex-1 truncate px-1 text-center text-[17px] font-extrabold tracking-tight"
-          style={{ color: 'var(--theme-topbar-text)' }}
+          className="min-w-0 flex-1 px-1 text-center text-[15px] font-extrabold leading-tight sm:text-[17px]"
+          style={{ color: 'var(--sp-frame-text)' }}
         >
           {title}
         </h2>
@@ -65,13 +66,13 @@ export default function ModalHeader({
           title={helpOpen ? 'Bilgi kutusunu kapat' : 'Bu ekran hakkında bilgi'}
           className={
             helpOpen
-              ? 'ring-2 ring-[var(--theme-active-bright)] ring-offset-1 ring-offset-black/70'
+              ? 'ring-2 ring-[var(--sp-active-bright)] ring-offset-1 ring-offset-black/70'
               : ''
           }
         />
       </header>
 
-      {/* Collapsible Contextual Info Box (defaults closed) */}
+      {/* Collapsible Contextual Info Box (always closed by default) */}
       {helpOpen && (
         <div
           className="help-box-enter px-3 pt-2.5 sm:px-4"
@@ -82,21 +83,21 @@ export default function ModalHeader({
             {helpTitle && (
               <p
                 className="mb-1 text-xs font-extrabold tracking-wide"
-                style={{ color: 'var(--theme-active-bright)' }}
+                style={{ color: 'var(--sp-active)' }}
               >
                 {helpTitle}
               </p>
             )}
             <p
               className="text-xs leading-relaxed"
-              style={{ color: 'var(--theme-text)' }}
+              style={{ color: 'var(--sp-surface-text)' }}
             >
               {helpText}
             </p>
             <button
               type="button"
               onClick={onCloseHelp}
-              className="glass-3d-btn absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg text-white"
+              className="glass-3d-btn absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg"
               aria-label="Bilgi kutusunu kapat"
               title="Kapat"
             >

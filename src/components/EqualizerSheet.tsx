@@ -49,7 +49,8 @@ export default function EqualizerSheet({ open, onClose, onApply }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-black/65 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-white/15 bg-neutral-900 pb-10"
+        className="sp-main-panel max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl pb-10"
+        style={{ borderBottom: 'none' }}
         onClick={(e) => e.stopPropagation()}
       >
         <ModalHeader
@@ -64,81 +65,88 @@ export default function EqualizerSheet({ open, onClose, onApply }: Props) {
         />
 
         <div className="p-5 pb-0">
-
-        <button
-          onClick={toggleEnabled}
-          className="mb-5 flex w-full items-center justify-between rounded-xl bg-neutral-800/80 px-4 py-3"
-        >
-          <span className="text-sm font-medium text-white">
-            {settings.enabled ? 'Açık' : 'Kapalı'}
-          </span>
-          <span
-            className={`relative h-6 w-11 rounded-full transition-colors ${
-              settings.enabled ? 'bg-emerald-500' : 'bg-neutral-600'
-            }`}
+          <button
+            onClick={toggleEnabled}
+            className="glass-3d-card mb-5 flex w-full items-center justify-between rounded-2xl px-4 py-3"
           >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-                settings.enabled ? 'left-[22px]' : 'left-0.5'
-              }`}
-            />
-          </span>
-        </button>
-
-        <div
-          className={`transition-opacity ${settings.enabled ? '' : 'pointer-events-none opacity-40'}`}
-        >
-          <div className="mb-6 flex flex-wrap gap-2">
-            {Object.keys(EQ_PRESETS).map((name) => (
-              <button
-                key={name}
-                onClick={() => applyPreset(name)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                  activePreset === name
-                    ? 'bg-emerald-500 text-black'
-                    : 'bg-neutral-800 text-neutral-300'
+            <span className="text-sm font-bold" style={{ color: 'var(--sp-surface-text)' }}>
+              {settings.enabled ? 'Açık' : 'Kapalı'}
+            </span>
+            <span className="sp-switch-bezel">
+              <span
+                className={`relative flex h-5 w-10 items-center rounded-full px-[2px] transition-colors ${
+                  settings.enabled ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
                 }`}
               >
-                {name}
-              </button>
-            ))}
-            {activePreset === 'Özel' && (
-              <span className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs font-medium text-emerald-400">
-                Özel
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-end justify-between gap-2 px-1">
-            {EQ_LABELS.map((label, i) => (
-              <div key={label} className="flex flex-col items-center gap-2">
-                <span className="text-[10px] font-medium text-emerald-400">
-                  {settings.gains[i] > 0 ? `+${settings.gains[i]}` : settings.gains[i]}
-                </span>
-                <input
-                  type="range"
-                  min={-12}
-                  max={12}
-                  step={1}
-                  value={settings.gains[i]}
-                  onChange={(e) => setGain(i, Number(e.target.value))}
-                  className="vertical-range"
-                  aria-label={`${label} Hz kazanç`}
+                <span
+                  className="glass-3d-knob h-3.5 w-3.5 rounded-full transition-transform duration-150"
+                  style={{
+                    transform: settings.enabled ? 'translateX(19px)' : 'translateX(0px)',
+                  }}
                 />
-                <span className="text-[10px] text-neutral-400">{label}</span>
-              </div>
-            ))}
-          </div>
-
-          <p className="mt-2 text-center text-[10px] text-neutral-500">-12 dB ... +12 dB</p>
-
-          <button
-            onClick={reset}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-800 py-3 text-sm font-medium text-neutral-200 active:bg-neutral-700"
-          >
-            <RotateCcw size={16} /> Sıfırla
+              </span>
+            </span>
           </button>
-        </div>
+
+          <div
+            className={`transition-opacity ${settings.enabled ? '' : 'pointer-events-none opacity-40'}`}
+          >
+            <div className="mb-6 flex flex-wrap gap-2">
+              {Object.keys(EQ_PRESETS).map((name) => (
+                <button
+                  key={name}
+                  onClick={() => applyPreset(name)}
+                  className={`glass-3d-btn rounded-full px-3 py-1.5 text-xs font-bold ${
+                    activePreset === name ? 'glass-3d-btn-active' : ''
+                  }`}
+                >
+                  {name}
+                </button>
+              ))}
+              {activePreset === 'Özel' && (
+                <span className="glass-3d-pill-badge rounded-full px-3 py-1.5 text-xs font-extrabold">
+                  Özel
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-end justify-between gap-2 px-1">
+              {EQ_LABELS.map((label, i) => (
+                <div key={label} className="flex flex-col items-center gap-2">
+                  <span
+                    className="text-[10px] font-bold tabular-nums"
+                    style={{ color: 'var(--sp-active)' }}
+                  >
+                    {settings.gains[i] > 0 ? `+${settings.gains[i]}` : settings.gains[i]}
+                  </span>
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={1}
+                    value={settings.gains[i]}
+                    onChange={(e) => setGain(i, Number(e.target.value))}
+                    className="vertical-range"
+                    aria-label={`${label} Hz kazanç`}
+                  />
+                  <span className="text-[10px] font-semibold" style={{ color: 'var(--sp-text-muted)' }}>
+                    {label}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-2 text-center text-[10px]" style={{ color: 'var(--sp-text-muted)' }}>
+              -12 dB ... +12 dB
+            </p>
+
+            <button
+              onClick={reset}
+              className="glass-3d-btn mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold"
+            >
+              <RotateCcw size={16} /> Sıfırla
+            </button>
+          </div>
         </div>
       </div>
     </div>

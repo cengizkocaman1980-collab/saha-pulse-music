@@ -1,37 +1,60 @@
 import {
+  Check,
   ChevronRight,
   Globe,
   Info,
   Palette,
   RefreshCw,
+  Save,
   Sliders,
   Timer,
+  Type,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { THEME_PRESETS } from '../../lib/theme';
-import type { PresetId, ThemeSettings, TubeChannelKey } from '../../lib/theme';
+import { getHighResRgb, rgbToHex } from '../../lib/theme';
+import type {
+  CustomTheme,
+  LockableChannelKey,
+  ThemeSettings,
+  TubeChannelKey,
+  TypographySettings,
+  UiMode,
+} from '../../lib/theme';
 import ModalHeader from '../ModalHeader';
 import SahaPulseLogo from '../SahaPulseLogo';
 import AppearanceSection from './AppearanceSection';
+import TypographySection from './TypographySection';
 
-export type SettingsViewId = 'menu' | 'general' | 'appearance' | 'about';
+export type SettingsViewId =
+  | 'menu'
+  | 'general'
+  | 'appearance'
+  | 'typography'
+  | 'about';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   themeSettings: ThemeSettings;
+  customThemes: CustomTheme[];
+  typography: TypographySettings;
+  onChangeTypography: (next: TypographySettings) => void;
+  onSaveTypography: () => void;
   onChangeChannel: (key: TubeChannelKey, pos: number) => void;
-  onToggleChannelLock: (key: TubeChannelKey) => void;
-  onSelectChannel: (key: TubeChannelKey) => void;
+  onToggleSingleChannel: (key: LockableChannelKey) => void;
   onToggleMasterLock: () => void;
+  onToggleUiMode: (mode: Exclude<UiMode, 'glossy'>) => void;
   onChangeMenuBg: (pos: number) => void;
-  onToggleMenuBgLock: () => void;
-  onApplyPreset: (presetId: PresetId) => void;
   onStepActiveChannel: (delta: number) => void;
   onSaveTheme: () => void;
   onResetTheme: () => void;
+  onSaveCustomTheme: (name: string) => void;
+  onApplyCustomTheme: (theme: CustomTheme) => void;
+  onDeleteCustomTheme: (id: string) => void;
   onOpenEqualizer: () => void;
   onOpenSleepTimer: () => void;
+  sleepRemaining: number | null;
+  sleepEndOfTrack: boolean;
   trackCount: number;
   playlistCount: number;
   appVersion: string;
@@ -40,41 +63,65 @@ interface Props {
   onCheckUpdate: () => void;
 }
 
-const HELP_MAP: Record<SettingsViewId, { title: string; text: string }> = {
+const HELP_MAP: Record<Exclude<SettingsViewId, 'appearance'>, { title: string; text: string }> = {
   menu: {
-    title: 'Ayarlar Merkezi',
-    text: 'Görünüm, ses ekolayzırı, uyku zamanlayıcısı ve uygulama bilgilerine bu menüden ulaşabilirsin. Herhangi bir alt ekranda sağ üstteki Saha Pulse logosuna dokunarak o ekrana özel bilgi kutusunu açıp kapatabilirsin.',
+    title: 'Saha Music Ayarları',
+    text: 'Görünüm, yazı ayarları, ekolayzır, uyku zamanlayıcısı ve sürüm bilgilerine bu menüden ulaşabilirsin. Her alt ekranda sağ üstteki logoya dokunarak kısa bilgi kutusunu açıp kapatabilirsin.',
   },
   general: {
-    title: 'Genel Tercihler',
-    text: 'Uygulama dili, çevrimdışı yerel depolama ve aktif Tema Kilidi durumunu buradan görebilirsin. Müzik dosyaların ve çalma listelerin yalnızca cihazında saklanır; internet bağlantısı gerekmez.',
+    title: 'Genel',
+    text: 'Dil, çevrimdışı yerel depolama ve aktif Tema Kilidi durumunu buradan kontrol edebilirsin. Tüm şarkılar, listeler ve ayarlar cihazında saklanır.',
   },
-  appearance: {
-    title: 'Görünüm & Renk Konsolu',
-    text: '6 dikey cam tüpü kaydırarak Aktif, Pasif, Çerçeve, Fon, Logo F. (logo zemini) ve Logo R. (logo yazı ve nabız çizgisi) renklerini canlı değiştirebilirsin. M.Fonu sürgüsü kart zeminlerini ayarlar. Tema Kilidi açıkken renkler ve ana ekran logo dokunuşuyla tema değişimi korunur. Alt kısımdaki − / + düğmeleri seçili tüpü hassas ayarlar, Kaydet cihaz hafızasına yazar.',
+  typography: {
+    title: 'Yazı Ayarları',
+    text: 'Otomatik Kontrast açıkken zemin rengine göre yazı ve ikonlar otomatik okunaklı tona geçer. Yazı boyutunu %80–%130 arası değiştirebilir, kalınlık ve çevrimdışı yazı tipini seçip sağ alttaki disket ile kaydedebilirsin.',
   },
   about: {
     title: 'Saha Pulse Music Player',
-    text: 'Cihazındaki müzikleri çevrimdışı oynatan, 5 bantlı ekolayzır, uyku zamanlayıcısı ve canlı tema konsoluna sahip müzik çalar. Güncellemeleri Kontrol Et düğmesiyle yeni sürüm olup olmadığını anında denetleyebilirsin; şarkıların ve temaların korunur.',
+    text: 'İnternetsiz çalışan, 6+1 renk tüpü konsollu, 3 görünüm modlu ve 5 bantlı ekolayzıra sahip müzik çalar. Güncellemeleri Kontrol Et ile yeni sürümü denetleyebilirsin; şarkıların ve temaların korunur.',
   },
 };
+
+function formatSleepBadge(remaining: number | null, endOfTrack: boolean): string {
+  if (endOfTrack) return 'Şarkı Sonu';
+  if (remaining != null) {
+    const m = Math.floor(remaining / 60);
+    const s = remaining % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+  return 'Kapalı';
+}
+
+function shortVersion(ver: string): string {
+  if (!ver || ver === 'dev') return 'vDev';
+  const match = ver.match(/^(\d{4})(\d{2})(\d{2})/);
+  if (match) return `${match[3]}.${match[2]}`;
+  return ver.length > 8 ? ver.slice(0, 8) : ver;
+}
 
 export default function SettingsModal({
   open,
   onClose,
   themeSettings,
+  customThemes,
+  typography,
+  onChangeTypography,
+  onSaveTypography,
   onChangeChannel,
-  onToggleChannelLock,
-  onSelectChannel,
+  onToggleSingleChannel,
   onToggleMasterLock,
+  onToggleUiMode,
   onChangeMenuBg,
-  onToggleMenuBgLock,
-  onApplyPreset,
   onStepActiveChannel,
   onSaveTheme,
   onResetTheme,
+  onSaveCustomTheme,
+  onApplyCustomTheme,
+  onDeleteCustomTheme,
   onOpenEqualizer,
   onOpenSleepTimer,
+  sleepRemaining,
+  sleepEndOfTrack,
   trackCount,
   playlistCount,
   appVersion,
@@ -84,19 +131,15 @@ export default function SettingsModal({
 }: Props) {
   const [view, setView] = useState<SettingsViewId>('menu');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
 
-  // Reset contextual help closed whenever modal opens/closes or active sub-view changes
+  // Reset contextual help closed whenever modal opens/closes or sub-view changes
   useEffect(() => {
     setHelpOpen(false);
+    if (!open) setView('menu');
   }, [open, view]);
 
   if (!open) return null;
-
-  const activePresetLabel =
-    themeSettings.presetId === 'custom'
-      ? 'Özel'
-      : THEME_PRESETS.find((p) => p.id === themeSettings.presetId)?.label ??
-        'Karbon';
 
   const handleBack = () => {
     if (view === 'menu') {
@@ -107,198 +150,283 @@ export default function SettingsModal({
     }
   };
 
-  const titleMap: Record<SettingsViewId, string> = {
-    menu: 'Ayarlar',
+  const handleBottomSave = () => {
+    onSaveTheme();
+    onSaveTypography();
+    setSavedToast(true);
+    window.setTimeout(() => setSavedToast(false), 1500);
+  };
+
+  // Appearance console takes over the entire screen with NO double header / NO double logo
+  if (view === 'appearance') {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/80"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Görünüm"
+      >
+        <AppearanceSection
+          settings={themeSettings}
+          customThemes={customThemes}
+          onChangeChannel={onChangeChannel}
+          onToggleSingleChannel={onToggleSingleChannel}
+          onToggleMasterLock={onToggleMasterLock}
+          onToggleUiMode={onToggleUiMode}
+          onChangeMenuBg={onChangeMenuBg}
+          onStepActiveChannel={onStepActiveChannel}
+          onSave={onSaveTheme}
+          onReset={onResetTheme}
+          onBack={() => setView('menu')}
+          onSaveCustomTheme={onSaveCustomTheme}
+          onApplyCustomTheme={onApplyCustomTheme}
+          onDeleteCustomTheme={onDeleteCustomTheme}
+        />
+      </div>
+    );
+  }
+
+  const titleMap: Record<Exclude<SettingsViewId, 'appearance'>, string> = {
+    menu: 'Saha Music Ayarları',
     general: 'Genel',
-    appearance: 'Görünüm',
+    typography: 'Yazı Ayarları',
     about: 'Hakkında',
   };
 
-  const menuRows = [
-    {
-      id: 'general',
-      title: 'Genel',
-      subtitle: 'Dil ve yerel depolama',
-      badge: 'TR',
-      Icon: Globe,
-      iconBg: 'linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1e3a8a 100%)',
-      onClick: () => setView('general'),
-    },
-    {
-      id: 'appearance',
-      title: 'Görünüm',
-      subtitle: '6’lı 3D cam renk konsolu',
-      badge: activePresetLabel,
-      Icon: Palette,
-      iconBg: 'linear-gradient(180deg, #fb923c 0%, #ea580c 55%, #7c2d12 100%)',
-      onClick: () => setView('appearance'),
-    },
-    {
-      id: 'audio',
-      title: 'Ses',
-      subtitle: '5 bantlı ekolayzır',
-      badge: '5 Bant',
-      Icon: Sliders,
-      iconBg: 'linear-gradient(180deg, #c084fc 0%, #9333ea 55%, #4c1d95 100%)',
-      onClick: () => {
-        onClose();
-        onOpenEqualizer();
-      },
-    },
-    {
-      id: 'sleep',
-      title: 'Uyku Zamanlayıcı',
-      subtitle: 'Otomatik duraklatma',
-      badge: 'Zamanla',
-      Icon: Timer,
-      iconBg: 'linear-gradient(180deg, #34d399 0%, #059669 55%, #064e3b 100%)',
-      onClick: () => {
-        onClose();
-        onOpenSleepTimer();
-      },
-    },
-    {
-      id: 'about',
-      title: 'Hakkında',
-      subtitle: 'Sürüm ve uygulama bilgileri',
-      badge: `${trackCount} Şarkı`,
-      Icon: Info,
-      iconBg: 'linear-gradient(180deg, #fde047 0%, #d97706 58%, #78350f 100%)',
-      onClick: () => setView('about'),
-    },
+  // Live 4 round color dots for Görünüm row (Aktif, Pasif, Çerçeve, Fon)
+  const paletteDots = [
+    rgbToHex(getHighResRgb(themeSettings.channels.aktif)),
+    rgbToHex(getHighResRgb(themeSettings.channels.pasif)),
+    rgbToHex(getHighResRgb(themeSettings.channels.cerceve)),
+    rgbToHex(getHighResRgb(themeSettings.channels.fon)),
   ];
 
+  const sleepBadge = formatSleepBadge(sleepRemaining, sleepEndOfTrack);
   const activeHelp = HELP_MAP[view];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden"
-      style={{
-        background:
-          'radial-gradient(circle at 50% 0%, var(--theme-bg-top) 0%, var(--theme-bg) 56%, #020408 100%)',
-        color: 'var(--theme-text)',
-      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/62 p-2.5 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={titleMap[view]}
+      onClick={onClose}
     >
-      <ModalHeader
-        title={titleMap[view]}
-        onBack={handleBack}
-        helpOpen={helpOpen}
-        onToggleHelp={() => setHelpOpen((prev) => !prev)}
-        onCloseHelp={() => setHelpOpen(false)}
-        helpTitle={activeHelp.title}
-        helpText={activeHelp.text}
-      />
+      {/* Floating Rounded 3D Panel */}
+      <div
+        className="sp-main-panel relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-[26px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <ModalHeader
+          title={titleMap[view]}
+          onBack={handleBack}
+          helpOpen={helpOpen}
+          onToggleHelp={() => setHelpOpen((prev) => !prev)}
+          onCloseHelp={() => setHelpOpen(false)}
+          helpTitle={activeHelp.title}
+          helpText={activeHelp.text}
+          roundedTop
+        />
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4">
-        <div className="mx-auto w-full max-w-xl">
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-4">
           {view === 'menu' && (
-            <div className="flex flex-col gap-3 pb-6">
-              {/* Featured 3D Saha Pulse Badge Card */}
-              <div className="glass-3d-card flex items-center gap-4 rounded-3xl p-4">
-                <SahaPulseLogo variant="lg" />
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="truncate text-base font-black tracking-wide"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, var(--logo-fg-bright) 0%, var(--logo-fg) 100%)',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                    }}
-                  >
-                    SAHA PULSE
-                  </p>
-                  <p className="mt-0.5 text-xs font-semibold text-amber-400">
-                    Music Player
-                  </p>
-                  <p
-                    className="mt-1.5 text-[11px]"
-                    style={{ color: 'var(--theme-text-muted)' }}
-                  >
-                    {trackCount} şarkı • {playlistCount} oynatma listesi
-                  </p>
-                </div>
-              </div>
-
-              {/* 3D Capsule Settings Row Cards */}
-              {menuRows.map(({ id, title, subtitle, badge, Icon, iconBg, onClick }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={onClick}
-                  className="glass-3d-btn flex min-h-[68px] w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left"
+            <div className="flex flex-col gap-2.5 pb-20">
+              {/* 1. Genel */}
+              <button
+                type="button"
+                onClick={() => setView('general')}
+                className="glass-3d-btn flex min-h-[62px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left"
+              >
+                <span
+                  className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                  style={{
+                    background: 'linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1e3a8a 100%)',
+                  }}
                 >
-                  <span
-                    className="glass-3d-icon-box flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl text-white"
-                    style={{ background: iconBg }}
-                  >
-                    <Icon size={21} strokeWidth={2.3} />
-                  </span>
+                  <Globe size={20} strokeWidth={2.3} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">Genel</span>
+                  <span className="block text-[11px] leading-tight opacity-80">Dil</span>
+                </span>
+                <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none">
+                  TR
+                </span>
+                <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
+              </button>
 
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-white">
-                      {title}
-                    </span>
+              {/* 2. Görünüm — 4 live palette dots instead of text */}
+              <button
+                type="button"
+                onClick={() => setView('appearance')}
+                className="glass-3d-btn flex min-h-[62px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left"
+              >
+                <span
+                  className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                  style={{
+                    background: 'linear-gradient(180deg, #fb923c 0%, #ea580c 55%, #7c2d12 100%)',
+                  }}
+                >
+                  <Palette size={20} strokeWidth={2.3} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">Görünüm</span>
+                  <span className="block text-[11px] leading-tight opacity-80">Renk</span>
+                </span>
+                <span className="flex flex-shrink-0 items-center gap-1" aria-label="Aktif renk paleti">
+                  {paletteDots.map((hex, i) => (
                     <span
-                      className="block truncate text-[11px]"
-                      style={{ color: 'var(--theme-text-muted)' }}
-                    >
-                      {subtitle}
-                    </span>
-                  </span>
+                      key={i}
+                      className="h-3.5 w-3.5 rounded-full border border-white/75"
+                      style={{
+                        backgroundColor: hex,
+                        boxShadow: `0 1px 3px rgba(0,0,0,0.45)`,
+                      }}
+                    />
+                  ))}
+                </span>
+                <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
+              </button>
 
-                  <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none">
-                    {badge}
+              {/* 3. Yazı Ayarları */}
+              <button
+                type="button"
+                onClick={() => setView('typography')}
+                className="glass-3d-btn flex min-h-[62px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left"
+              >
+                <span
+                  className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                  style={{
+                    background: 'linear-gradient(180deg, #22d3ee 0%, #0284c7 55%, #0c4a6e 100%)',
+                  }}
+                >
+                  <Type size={20} strokeWidth={2.4} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">Yazı Ayarları</span>
+                  <span className="block text-[11px] leading-tight opacity-80">
+                    Kontrast / Boyut / Tip
                   </span>
-                  <ChevronRight
-                    size={18}
-                    className="flex-shrink-0"
-                    style={{ color: 'var(--theme-inactive)' }}
-                  />
-                </button>
-              ))}
+                </span>
+                <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none tabular-nums">
+                  %{typography.fontScale}
+                </span>
+                <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
+              </button>
+
+              {/* 4. Ses */}
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenEqualizer();
+                }}
+                className="glass-3d-btn flex min-h-[62px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left"
+              >
+                <span
+                  className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                  style={{
+                    background: 'linear-gradient(180deg, #c084fc 0%, #9333ea 55%, #4c1d95 100%)',
+                  }}
+                >
+                  <Sliders size={20} strokeWidth={2.3} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">Ses</span>
+                  <span className="block text-[11px] leading-tight opacity-80">
+                    Ekolayzır ve ses
+                  </span>
+                </span>
+                <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none">
+                  5 Bant
+                </span>
+                <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
+              </button>
+
+              {/* 5. Uyku Zamanlayıcı */}
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSleepTimer();
+                }}
+                className="glass-3d-btn flex min-h-[62px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left"
+              >
+                <span
+                  className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                  style={{
+                    background: 'linear-gradient(180deg, #34d399 0%, #059669 55%, #064e3b 100%)',
+                  }}
+                >
+                  <Timer size={20} strokeWidth={2.3} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">
+                    Uyku Zamanlayıcı
+                  </span>
+                  <span className="block text-[11px] leading-tight opacity-80">
+                    Otomatik duraklatma
+                  </span>
+                </span>
+                <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none tabular-nums">
+                  {sleepBadge}
+                </span>
+                <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
+              </button>
+
+              {/* 6. Hakkında */}
+              <button
+                type="button"
+                onClick={() => setView('about')}
+                className="glass-3d-btn flex min-h-[62px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left"
+              >
+                <span
+                  className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                  style={{
+                    background: 'linear-gradient(180deg, #fde047 0%, #d97706 58%, #78350f 100%)',
+                  }}
+                >
+                  <Info size={20} strokeWidth={2.3} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">Hakkında</span>
+                  <span className="block text-[11px] leading-tight opacity-80">
+                    Sürüm ve bilgi
+                  </span>
+                </span>
+                <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none tabular-nums">
+                  {shortVersion(appVersion)}
+                </span>
+                <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
+              </button>
             </div>
           )}
 
-          {view === 'appearance' && (
-            <AppearanceSection
-              settings={themeSettings}
-              onChangeChannel={onChangeChannel}
-              onToggleChannelLock={onToggleChannelLock}
-              onSelectChannel={onSelectChannel}
-              onToggleMasterLock={onToggleMasterLock}
-              onChangeMenuBg={onChangeMenuBg}
-              onToggleMenuBgLock={onToggleMenuBgLock}
-              onApplyPreset={onApplyPreset}
-              onStepActiveChannel={onStepActiveChannel}
-              onSave={onSaveTheme}
-              onReset={onResetTheme}
-              onBack={() => setView('menu')}
-            />
-          )}
-
           {view === 'general' && (
-            <div className="flex flex-col gap-3 pb-6">
-              <div className="glass-3d-card flex items-center justify-between rounded-2xl p-4">
-                <p className="text-sm font-bold text-white">Uygulama Dili</p>
+            <div className="flex flex-col gap-2.5 pb-20">
+              <div className="glass-3d-card flex items-center justify-between gap-2 rounded-2xl p-4">
+                <p className="text-sm font-bold" style={{ color: 'var(--sp-surface-text)' }}>
+                  Uygulama Dili
+                </p>
                 <span className="glass-3d-pill-badge rounded-full px-3 py-1 text-xs font-extrabold">
                   Türkçe (TR)
                 </span>
               </div>
 
-              <div className="glass-3d-card flex items-center justify-between rounded-2xl p-4">
-                <p className="text-sm font-bold text-white">Çevrimdışı Depolama</p>
+              <div className="glass-3d-card flex items-center justify-between gap-2 rounded-2xl p-4">
+                <p className="text-sm font-bold" style={{ color: 'var(--sp-surface-text)' }}>
+                  Depolama
+                </p>
                 <span className="glass-3d-pill-badge rounded-full px-3 py-1 text-xs font-extrabold">
                   Yerel
                 </span>
               </div>
 
-              <div className="glass-3d-card flex items-center justify-between rounded-2xl p-4">
-                <p className="text-sm font-bold text-white">Tema Kilidi Durumu</p>
+              <div className="glass-3d-card flex items-center justify-between gap-2 rounded-2xl p-4">
+                <p className="text-sm font-bold" style={{ color: 'var(--sp-surface-text)' }}>
+                  Tema Kilidi
+                </p>
                 <span className="glass-3d-pill-badge rounded-full px-3 py-1 text-xs font-extrabold">
                   {themeSettings.masterLocked ? 'Kilitli' : 'Açık'}
                 </span>
@@ -306,11 +434,18 @@ export default function SettingsModal({
             </div>
           )}
 
+          {view === 'typography' && (
+            <TypographySection settings={typography} onChange={onChangeTypography} />
+          )}
+
           {view === 'about' && (
-            <div className="flex flex-col items-center gap-4 pb-6 pt-2">
+            <div className="flex flex-col items-center gap-3.5 pb-20 pt-2">
               <SahaPulseLogo variant="lg" />
               <div className="glass-3d-card w-full rounded-3xl p-4 text-center">
-                <p className="text-base font-extrabold text-white">
+                <p
+                  className="text-base font-extrabold"
+                  style={{ color: 'var(--sp-surface-text)' }}
+                >
                   Saha Pulse Music Player
                 </p>
                 <p className="mt-0.5 text-xs font-semibold text-amber-400">
@@ -318,41 +453,43 @@ export default function SettingsModal({
                 </p>
               </div>
               <div className="grid w-full grid-cols-2 gap-3">
-                <div className="glass-3d-card rounded-2xl p-4 text-center">
-                  <p className="text-[11px]" style={{ color: 'var(--theme-text-muted)' }}>
+                <div className="glass-3d-card rounded-2xl p-3.5 text-center">
+                  <p className="text-[11px]" style={{ color: 'var(--sp-surface-muted)' }}>
                     Kitaplık
                   </p>
                   <p
                     className="mt-1 text-2xl font-black tabular-nums"
-                    style={{ color: 'var(--theme-active-bright)' }}
+                    style={{ color: 'var(--sp-active)' }}
                   >
                     {trackCount}
                   </p>
                 </div>
-                <div className="glass-3d-card rounded-2xl p-4 text-center">
-                  <p className="text-[11px]" style={{ color: 'var(--theme-text-muted)' }}>
+                <div className="glass-3d-card rounded-2xl p-3.5 text-center">
+                  <p className="text-[11px]" style={{ color: 'var(--sp-surface-muted)' }}>
                     Oynatma Listesi
                   </p>
                   <p
                     className="mt-1 text-2xl font-black tabular-nums"
-                    style={{ color: 'var(--theme-active-bright)' }}
+                    style={{ color: 'var(--sp-active)' }}
                   >
                     {playlistCount}
                   </p>
                 </div>
               </div>
 
-              {/* Active Build Version & Manual Auto-Update Check */}
               <div className="glass-3d-card flex w-full flex-col gap-3 rounded-3xl p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p
                       className="text-[11px] font-semibold"
-                      style={{ color: 'var(--theme-text-muted)' }}
+                      style={{ color: 'var(--sp-surface-muted)' }}
                     >
                       Aktif Sürüm
                     </p>
-                    <p className="mt-0.5 truncate font-mono text-sm font-bold tabular-nums text-white">
+                    <p
+                      className="mt-0.5 font-mono text-xs font-bold tabular-nums"
+                      style={{ color: 'var(--sp-surface-text)' }}
+                    >
                       {appVersion}
                     </p>
                   </div>
@@ -360,10 +497,10 @@ export default function SettingsModal({
                     type="button"
                     onClick={onCheckUpdate}
                     disabled={checkingUpdate}
-                    className="glass-3d-btn glass-3d-btn-cyan flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-2xl px-3.5 py-2 text-xs font-extrabold disabled:opacity-60"
+                    className="glass-3d-btn glass-3d-btn-cyan flex min-h-[40px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold disabled:opacity-60"
                   >
                     <RefreshCw
-                      size={15}
+                      size={14}
                       className={checkingUpdate ? 'animate-spin' : ''}
                     />
                     Güncellemeleri Kontrol Et
@@ -372,7 +509,7 @@ export default function SettingsModal({
                 {updateStatusMessage && (
                   <p
                     className="text-center text-xs font-semibold"
-                    style={{ color: 'var(--theme-active-bright)' }}
+                    style={{ color: 'var(--sp-active)' }}
                   >
                     {updateStatusMessage}
                   </p>
@@ -380,6 +517,29 @@ export default function SettingsModal({
               </div>
             </div>
           )}
+        </div>
+
+        {/* Bottom-right icon-only big filled 3D colored disket Save button */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex items-center justify-end gap-2 px-3.5">
+          {savedToast && (
+            <span className="glass-3d-pill-badge toast-enter flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold">
+              <Check size={14} /> Kaydedildi
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleBottomSave}
+            className="sp-save-disk-btn pointer-events-auto flex h-13 w-13 items-center justify-center rounded-2xl active:scale-95"
+            style={{ width: '54px', height: '54px' }}
+            aria-label="Ayarları kaydet"
+            title="Kaydet"
+          >
+            {savedToast ? (
+              <Check size={24} strokeWidth={2.8} />
+            ) : (
+              <Save size={24} strokeWidth={2.2} />
+            )}
+          </button>
         </div>
       </div>
     </div>

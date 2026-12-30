@@ -18,6 +18,8 @@ import PlaylistsScreen from './components/PlaylistsScreen';
 import TrackRow from './components/TrackRow';
 import SettingsModal from './components/settings/SettingsModal';
 import SahaPulseLogo from './components/SahaPulseLogo';
+import ScrollRail from './components/ui/ScrollRail';
+import SpDialogHost, { spConfirm } from './components/ui/SpDialog';
 import type { Playlist, Track } from './lib/db';
 import { db } from './lib/db';
 import { formatTime } from './lib/format';
@@ -26,14 +28,26 @@ import { usePlayer } from './lib/usePlayer';
 import type { EqSettings } from './lib/equalizer';
 import type { SleepTimerMode } from './lib/usePlayer';
 import {
-  THEME_PRESETS,
   applyThemeToDocument,
+  applyTypographyToDocument,
   createDefaultTheme,
-  getNextPreset,
+  getNextCyclableTheme,
+  loadCustomThemes,
   loadThemeSettings,
+  loadTypographySettings,
+  quantizePosition,
+  saveCustomThemes,
   saveThemeSettings,
+  saveTypographySettings,
 } from './lib/theme';
-import type { PresetId, ThemeSettings, TubeChannelKey } from './lib/theme';
+import type {
+  CustomTheme,
+  LockableChannelKey,
+  ThemeSettings,
+  TubeChannelKey,
+  TypographySettings,
+  UiMode,
+} from './lib/theme';
 import { APP_VERSION, useAutoUpdate } from './lib/useAutoUpdate';
 
 type Tab = 'kutuphane' | 'listeler';
@@ -60,12 +74,17 @@ export default function App() {
   const [eqOpen, setEqOpen] = useState(false);
   const [sleepOpen, setSleepOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(loadThemeSettings);
+  const [customThemes, setCustomThemes] = useState<CustomTheme[]>(loadCustomThemes);
+  const [typography, setTypography] = useState<TypographySettings>(loadTypographySettings);
   const [themeToast, setThemeToast] = useState<{ text: string; locked: boolean } | null>(null);
   const [artworkUrls, setArtworkUrls] = useState<Record<string, string>>({});
+
   const autoUpdate = useAutoUpdate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const listScrollRef = useRef<HTMLDivElement>(null);
   const tracksRef = useRef<Track[]>([]);
 
   tracksRef.current = tracks;
@@ -76,110 +95,16 @@ export default function App() {
     };
   }, []);
 
+  // Live CSS variable application for theme + typography + auto-contrast
   useEffect(() => {
-    applyThemeToDocument(themeSettings);
+    applyThemeToDocument(themeSettings, typography);
     saveThemeSettings(themeSettings);
-  }, [themeSettings]);
+  }, [themeSettings, typography]);
 
-  const changeChannel = useCallback((key: TubeChannelKey, pos: number) => {
-    setThemeSettings((prev) => {
-      if (prev.masterLocked || prev.locks[key]) return prev;
-      return {
-        ...prev,
-        presetId: 'custom',
-        activeChannel: key,
-        channels: { ...prev.channels, [key]: Math.min(1, Math.max(0, pos)) },
-      };
-    });
-  }, []);
-
-  const toggleChannelLock = useCallback((key: TubeChannelKey) => {
-    setThemeSettings((prev) => {
-      if (prev.masterLocked) return prev;
-      const isCurrentlyOpen = prev.activeChannel === key && !prev.locks[key];
-      if (isCurrentlyOpen) {
-        return {
-          ...prev,
-          locks: { ...prev.locks, [key]: true },
-        };
-      }
-      return {
-        ...prev,
-        activeChannel: key,
-        locks: { ...prev.locks, [key]: false },
-      };
-    });
-  }, []);
-
-  const selectChannel = useCallback((key: TubeChannelKey) => {
-    setThemeSettings((prev) => {
-      if (prev.masterLocked) return prev;
-      return {
-        ...prev,
-        activeChannel: key,
-        locks: { ...prev.locks, [key]: false },
-      };
-    });
-  }, []);
-
-  const toggleMasterLock = useCallback(() => {
-    setThemeSettings((prev) => ({ ...prev, masterLocked: !prev.masterLocked }));
-  }, []);
-
-  const changeMenuBg = useCallback((pos: number) => {
-    setThemeSettings((prev) => {
-      if (prev.masterLocked || prev.menuBgLocked) return prev;
-      return {
-        ...prev,
-        presetId: 'custom',
-        menuBg: Math.min(1, Math.max(0, pos)),
-      };
-    });
-  }, []);
-
-  const toggleMenuBgLock = useCallback(() => {
-    setThemeSettings((prev) => {
-      if (prev.masterLocked) return prev;
-      return { ...prev, menuBgLocked: !prev.menuBgLocked };
-    });
-  }, []);
-
-  const applyPreset = useCallback((presetId: PresetId) => {
-    const preset = THEME_PRESETS.find((p) => p.id === presetId);
-    if (!preset) return;
-    setThemeSettings((prev) => {
-      if (prev.masterLocked) return prev;
-      return {
-        ...prev,
-        presetId: preset.id,
-        channels: { ...preset.channels },
-        menuBg: preset.menuBg,
-      };
-    });
-  }, []);
-
-  const stepActiveChannel = useCallback((delta: number) => {
-    setThemeSettings((prev) => {
-      const key = prev.activeChannel;
-      if (prev.masterLocked || prev.locks[key]) return prev;
-      const next = Math.min(1, Math.max(0, Number((prev.channels[key] + delta).toFixed(4))));
-      return {
-        ...prev,
-        presetId: 'custom',
-        channels: { ...prev.channels, [key]: next },
-      };
-    });
-  }, []);
-
-  const saveTheme = useCallback(() => {
-    saveThemeSettings(themeSettings);
-  }, [themeSettings]);
-
-  const resetTheme = useCallback(() => {
-    const next = createDefaultTheme();
-    setThemeSettings(next);
-    saveThemeSettings(next);
-  }, []);
+  useEffect(() => {
+    applyTypographyToDocument(typography, themeSettings);
+    saveTypographySettings(typography);
+  }, [typography, themeSettings]);
 
   const showThemeToast = useCallback((text: string, locked = false) => {
     setThemeToast({ text, locked });
@@ -190,23 +115,164 @@ export default function App() {
     }, 1800);
   }, []);
 
-  const cycleThemeFromLogo = useCallback(() => {
-    if (themeSettings.masterLocked) {
-      showThemeToast('Tema Kilidi açık', true);
-      return;
-    }
-    const nextPreset = getNextPreset(themeSettings.presetId);
+  // Strictly SINGLE active unlocked channel across all 7 channels (6 vertical + M.Fonu)
+  const toggleSingleChannel = useCallback((key: LockableChannelKey) => {
     setThemeSettings((prev) => {
       if (prev.masterLocked) return prev;
       return {
         ...prev,
-        presetId: nextPreset.id,
-        channels: { ...nextPreset.channels },
-        menuBg: nextPreset.menuBg,
+        unlockedChannel: prev.unlockedChannel === key ? null : key,
       };
     });
-    showThemeToast(`Tema: ${nextPreset.label}`, false);
-  }, [themeSettings.masterLocked, themeSettings.presetId, showThemeToast]);
+  }, []);
+
+  const changeChannel = useCallback((key: TubeChannelKey, pos: number) => {
+    setThemeSettings((prev) => {
+      if (prev.masterLocked || prev.unlockedChannel !== key) return prev;
+      return {
+        ...prev,
+        activeThemeId: 'custom',
+        activeThemeName: 'Özel',
+        channels: { ...prev.channels, [key]: quantizePosition(pos) },
+      };
+    });
+  }, []);
+
+  const changeMenuBg = useCallback((pos: number) => {
+    setThemeSettings((prev) => {
+      if (prev.masterLocked || prev.unlockedChannel !== 'menuBg') return prev;
+      return {
+        ...prev,
+        activeThemeId: 'custom',
+        activeThemeName: 'Özel',
+        menuBg: quantizePosition(pos),
+      };
+    });
+  }, []);
+
+  const toggleMasterLock = useCallback(() => {
+    setThemeSettings((prev) => ({ ...prev, masterLocked: !prev.masterLocked }));
+  }, []);
+
+  const toggleUiMode = useCallback((mode: Exclude<UiMode, 'glossy'>) => {
+    setThemeSettings((prev) => ({
+      ...prev,
+      uiMode: prev.uiMode === mode ? 'glossy' : mode,
+    }));
+  }, []);
+
+  const stepActiveChannel = useCallback((delta: number) => {
+    setThemeSettings((prev) => {
+      const ch = prev.unlockedChannel;
+      if (prev.masterLocked || !ch) return prev;
+      if (ch === 'menuBg') {
+        return {
+          ...prev,
+          activeThemeId: 'custom',
+          activeThemeName: 'Özel',
+          menuBg: quantizePosition(prev.menuBg + delta),
+        };
+      }
+      return {
+        ...prev,
+        activeThemeId: 'custom',
+        activeThemeName: 'Özel',
+        channels: {
+          ...prev.channels,
+          [ch]: quantizePosition(prev.channels[ch] + delta),
+        },
+      };
+    });
+  }, []);
+
+  const saveTheme = useCallback(() => {
+    saveThemeSettings(themeSettings);
+  }, [themeSettings]);
+
+  const saveTypographyNow = useCallback(() => {
+    saveTypographySettings(typography);
+  }, [typography]);
+
+  const resetTheme = useCallback(() => {
+    const next = createDefaultTheme();
+    setThemeSettings(next);
+    saveThemeSettings(next);
+    showThemeToast('Varsayılan Karbon teması yüklendi', false);
+  }, [showThemeToast]);
+
+  const saveCustomTheme = useCallback(
+    (name: string) => {
+      const newItem: CustomTheme = {
+        id: `ct_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        name: name.trim(),
+        channels: { ...themeSettings.channels },
+        menuBg: themeSettings.menuBg,
+        uiMode: themeSettings.uiMode,
+        createdAt: Date.now(),
+      };
+      setCustomThemes((prev) => {
+        const next = [newItem, ...prev];
+        saveCustomThemes(next);
+        return next;
+      });
+      setThemeSettings((prev) => ({
+        ...prev,
+        activeThemeId: `custom:${newItem.id}`,
+        activeThemeName: newItem.name,
+      }));
+      showThemeToast(`Kaydedildi: ${newItem.name}`, false);
+    },
+    [themeSettings.channels, themeSettings.menuBg, themeSettings.uiMode, showThemeToast]
+  );
+
+  const applyCustomTheme = useCallback(
+    (item: CustomTheme) => {
+      setThemeSettings((prev) => ({
+        ...prev,
+        activeThemeId: `custom:${item.id}`,
+        activeThemeName: item.name,
+        channels: { ...item.channels },
+        menuBg: item.menuBg,
+        uiMode: item.uiMode ?? prev.uiMode,
+      }));
+      showThemeToast(`Tema: ${item.name}`, false);
+    },
+    [showThemeToast]
+  );
+
+  const deleteCustomTheme = useCallback((id: string) => {
+    setCustomThemes((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      saveCustomThemes(next);
+      return next;
+    });
+    setThemeSettings((prev) =>
+      prev.activeThemeId === `custom:${id}`
+        ? { ...prev, activeThemeId: 'custom', activeThemeName: 'Özel' }
+        : prev
+    );
+  }, []);
+
+  // Main-screen top-left logo click cycles: 4 ready presets -> all saved custom themes
+  const cycleThemeFromLogo = useCallback(() => {
+    if (themeSettings.masterLocked) {
+      showThemeToast('Tema kilidi açık', true);
+      return;
+    }
+    const next = getNextCyclableTheme(themeSettings.activeThemeId, customThemes);
+    setThemeSettings((prev) => {
+      if (prev.masterLocked) return prev;
+      return {
+        ...prev,
+        activeThemeId: next.id,
+        activeThemeName: next.label,
+        channels: { ...next.channels },
+        menuBg: next.menuBg,
+        uiMode: next.uiMode ?? prev.uiMode,
+      };
+    });
+    showThemeToast(`Tema: ${next.label}`, false);
+  }, [themeSettings.masterLocked, themeSettings.activeThemeId, customThemes, showThemeToast]);
 
   const refreshArtwork = useCallback((ids: string[]) => {
     ids.forEach((id) => {
@@ -359,6 +425,13 @@ export default function App() {
   };
 
   const deleteTrack = async (track: Track) => {
+    const ok = await spConfirm(
+      `"${track.title}" kitaplıktan silinsin mi?`,
+      'Şarkıyı Sil',
+      'Sil',
+      true
+    );
+    if (!ok) return;
     await db.deleteTrack(track.id);
     await db.deleteBlob(track.id);
     const cleaned = playlists.map((pl) => ({
@@ -381,6 +454,14 @@ export default function App() {
   };
 
   const deletePlaylist = async (id: string) => {
+    const target = playlists.find((p) => p.id === id);
+    const ok = await spConfirm(
+      `"${target?.name ?? 'Liste'}" oynatma listesi silinsin mi?`,
+      'Listeyi Sil',
+      'Sil',
+      true
+    );
+    if (!ok) return;
     await db.deletePlaylist(id);
     if (view.kind === 'playlist' && view.id === id) setView({ kind: 'all' });
     loadTracks();
@@ -410,15 +491,12 @@ export default function App() {
           ? 'Son Çalınanlar'
           : playlists.find((p) => p.id === view.id)?.name ?? 'Liste';
 
+  const anyModalOpen =
+    playerOpen || eqOpen || sleepOpen || settingsOpen || Boolean(addToPlaylistTrack);
+
   return (
-    <div
-      className="flex h-dvh flex-col antialiased"
-      style={{
-        background:
-          'radial-gradient(circle at 50% 0%, var(--theme-bg-top) 0%, var(--theme-bg) 56%, #020408 100%)',
-        color: 'var(--theme-text)',
-      }}
-    >
+    /* Visible outer frame shell driven live by --sp-frame (wraps header + rounded inner main panel) */
+    <div className="sp-outer-frame flex h-dvh flex-col overflow-hidden antialiased">
       <input
         ref={fileInputRef}
         type="file"
@@ -430,67 +508,77 @@ export default function App() {
 
       {tab === 'kutuphane' ? (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <header className="glass-3d-topbar px-3.5 pb-3 pt-3.5 sm:px-4">
+          {/* Outer frame top bar area */}
+          <header className="glass-3d-topbar px-2.5 pb-2.5 pt-2.5 sm:px-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
                 {view.kind !== 'all' ? (
                   <>
                     <button
                       onClick={() => setView({ kind: 'all' })}
-                      className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+                      className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
                       aria-label="Geri"
                     >
-                      <X size={19} />
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 16 16"
+                        fill="currentColor"
+                        aria-hidden="true"
+                        className="-translate-x-[1px]"
+                      >
+                        <path d="M12.2 2.2a1 1 0 0 1 0 11.6L12.2 13.8a1 1 0 0 1-1.52.85L2.4 9.05a1.25 1.25 0 0 1 0-2.1L10.68 1.35a1 1 0 0 1 1.52.85Z" />
+                      </svg>
                     </button>
                     <h1
-                      className="truncate text-xl font-extrabold"
-                      style={{ color: 'var(--theme-topbar-text)' }}
+                      className="text-base font-extrabold leading-tight sm:text-lg"
+                      style={{ color: 'var(--sp-frame-text)' }}
                     >
                       {screenTitle}
                     </h1>
                   </>
                 ) : (
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
                     <SahaPulseLogo
                       onClick={cycleThemeFromLogo}
                       ariaLabel={
                         themeSettings.masterLocked
-                          ? 'Tema Kilidi açık'
-                          : 'Hazır tema değiştir'
+                          ? 'Tema kilidi açık'
+                          : 'Hazır veya kayıtlı tema değiştir'
                       }
                       title={
                         themeSettings.masterLocked
-                          ? 'Tema Kilidi açık'
+                          ? 'Tema kilidi açık'
                           : 'Dokunarak temayı değiştir'
                       }
                     />
                     <h1
-                      className="truncate text-[17px] font-extrabold tracking-tight"
-                      style={{ color: 'var(--theme-topbar-text)' }}
+                      className="text-[16px] font-extrabold leading-tight sm:text-[18px]"
+                      style={{ color: 'var(--sp-frame-text)' }}
                     >
                       Kitaplık
                     </h1>
                   </div>
                 )}
               </div>
-              <div className="flex flex-shrink-0 items-center gap-2">
+
+              <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-2">
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="glass-3d-btn glass-3d-btn-active flex min-h-[42px] items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold disabled:opacity-50 sm:text-sm"
+                  className="glass-3d-btn glass-3d-btn-active flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-extrabold disabled:opacity-50 sm:px-3.5 sm:text-sm"
                 >
                   {uploading ? (
-                    <Music2 size={15} className="animate-spin" />
+                    <Music2 size={14} className="animate-spin" />
                   ) : (
-                    <Upload size={15} />
+                    <Upload size={14} />
                   )}
                   Müzik Ekle
                 </button>
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="glass-3d-btn flex h-[42px] w-[42px] items-center justify-center rounded-full"
-                  style={{ color: 'var(--theme-topbar-text)' }}
+                  className="glass-3d-btn flex h-[40px] w-[40px] items-center justify-center rounded-full"
                   aria-label="Ayarlar"
                   title="Ayarlar"
                 >
@@ -499,26 +587,25 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-3 flex gap-2">
+            <div className="mt-2.5 flex gap-2">
               <div className="relative flex-1">
                 <Search
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2"
-                  style={{ color: 'var(--theme-inactive)' }}
+                  size={15}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 opacity-70"
+                  style={{ color: '#cbd5e1' }}
                 />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Şarkı, sanatçı, albüm ara"
-                  className="glass-3d-inset w-full rounded-full py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-1 focus:ring-[var(--theme-active)]"
-                  style={{ color: 'var(--theme-text)' }}
+                  className="glass-3d-inset w-full rounded-full py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-[var(--sp-active)]"
+                  style={{ color: '#f4f8ff' }}
                 />
               </div>
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as typeof sort)}
-                className="glass-3d-btn rounded-full px-3 text-xs font-semibold outline-none"
-                style={{ color: 'var(--theme-text)' }}
+                className="glass-3d-btn rounded-full px-2.5 text-xs font-bold outline-none sm:px-3"
                 aria-label="Sıralama"
               >
                 <option value="eklenen">Eklenme</option>
@@ -529,82 +616,82 @@ export default function App() {
             </div>
           </header>
 
-          {uploadError && (
-            <p className="glass-3d-card mx-4 mt-2.5 rounded-xl px-3 py-2 text-xs text-rose-300">
-              {uploadError}
-            </p>
-          )}
+          {/* Rounded Inner Main Content Panel wrapped by --sp-frame (left/right/top) and filled by --sp-bg */}
+          <div className="flex min-h-0 flex-1 flex-col px-1.5 pt-1.5 sm:px-2 sm:pt-2">
+            <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]">
+              {uploadError && (
+                <p className="glass-3d-card mx-3 mt-2.5 rounded-xl px-3 py-2 text-xs text-rose-300">
+                  {uploadError}
+                </p>
+              )}
 
-          {/* 3D Glossy Filter Tabs */}
-          <div className="mt-3 flex gap-2 px-4 pb-2">
-            {[
-              { label: 'Tümü', active: view.kind === 'all', onClick: () => setView({ kind: 'all' }) },
-              { label: 'Favoriler', active: view.kind === 'favorites', onClick: () => setView({ kind: 'favorites' }) },
-              { label: 'Son Çalınanlar', active: view.kind === 'recent', onClick: () => setView({ kind: 'recent' }) },
-            ].map((chip) => (
-              <button
-                key={chip.label}
-                onClick={chip.onClick}
-                className={`glass-3d-btn min-h-[38px] whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-bold ${
-                  chip.active ? 'glass-3d-btn-active' : ''
-                }`}
-                style={
-                  chip.active
-                    ? undefined
-                    : { color: 'var(--theme-inactive)' }
-                }
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-2 pb-44 sm:px-3">
-            {tracks.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-4 px-8 pt-16 text-center">
-                <div className="glass-3d-card flex h-24 w-24 items-center justify-center rounded-3xl">
-                  <Music2 size={42} style={{ color: 'var(--theme-active-bright)' }} />
-                </div>
-                <div>
-                  <p className="text-base font-bold" style={{ color: 'var(--theme-text)' }}>
-                    Kitaplığın boş
-                  </p>
-                  <p className="mt-1 text-sm" style={{ color: 'var(--theme-text-muted)' }}>
-                    Müzik Ekle düğmesine dokunup telefonundan şarkı seç. Dosyalar cihazında saklanır,
-                    internet gerekmez.
-                  </p>
-                </div>
+              {/* Filter Tabs (active -> --sp-active, passive -> --sp-passive) */}
+              <div className="flex flex-wrap gap-1.5 px-3 pb-2 pt-2.5 sm:gap-2">
+                {[
+                  { label: 'Tümü', active: view.kind === 'all', onClick: () => setView({ kind: 'all' }) },
+                  { label: 'Favoriler', active: view.kind === 'favorites', onClick: () => setView({ kind: 'favorites' }) },
+                  { label: 'Son Çalınanlar', active: view.kind === 'recent', onClick: () => setView({ kind: 'recent' }) },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    onClick={chip.onClick}
+                    className={`glass-3d-btn min-h-[36px] whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold sm:px-4 ${
+                      chip.active ? 'glass-3d-btn-active' : ''
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
               </div>
-            ) : viewTracks.length === 0 ? (
-              <p
-                className="px-4 pt-10 text-center text-sm"
-                style={{ color: 'var(--theme-text-muted)' }}
-              >
-                {query ? 'Aramaya uyan şarkı yok' : 'Bu listede henüz şarkı yok'}
-              </p>
-            ) : (
-              viewTracks.map((track) => (
-                <TrackRow
-                  key={track.id}
-                  track={track}
-                  artworkUrl={artworkUrls[track.id]}
-                  active={currentTrack?.id === track.id}
-                  playing={player.isPlaying}
-                  onPlay={() => playFromList(track)}
-                  onToggleFavorite={() => void toggleFavorite(track)}
-                  onAddToPlaylist={() => setAddToPlaylistTrack(track)}
-                  onDelete={() => {
-                    if (view.kind === 'playlist') void removeTrackFromCurrentPlaylist(track);
-                    else void deleteTrack(track);
-                  }}
-                  subtitle={
-                    view.kind === 'recent' && track.lastPlayedAt
-                      ? `${formatTime(track.duration)} • ${new Date(track.lastPlayedAt).toLocaleDateString('tr-TR')}`
-                      : undefined
-                  }
-                />
-              ))
-            )}
+
+              <div ref={listScrollRef} className="flex-1 overflow-y-auto px-2 pb-44 sm:px-3">
+                {tracks.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-4 px-6 pt-14 text-center">
+                    <div className="glass-3d-card flex h-24 w-24 items-center justify-center rounded-3xl">
+                      <Music2 size={42} style={{ color: 'var(--sp-active)' }} />
+                    </div>
+                    <div>
+                      <p className="text-base font-bold" style={{ color: 'var(--sp-text)' }}>
+                        Kitaplığın boş
+                      </p>
+                      <p className="mt-1 text-sm" style={{ color: 'var(--sp-text-muted)' }}>
+                        Müzik Ekle düğmesine dokunup telefonundan şarkı seç. Dosyalar cihazında
+                        saklanır, internet gerekmez.
+                      </p>
+                    </div>
+                  </div>
+                ) : viewTracks.length === 0 ? (
+                  <p
+                    className="px-4 pt-10 text-center text-sm"
+                    style={{ color: 'var(--sp-text-muted)' }}
+                  >
+                    {query ? 'Aramaya uyan şarkı yok' : 'Bu listede henüz şarkı yok'}
+                  </p>
+                ) : (
+                  viewTracks.map((track) => (
+                    <TrackRow
+                      key={track.id}
+                      track={track}
+                      artworkUrl={artworkUrls[track.id]}
+                      active={currentTrack?.id === track.id}
+                      playing={player.isPlaying}
+                      onPlay={() => playFromList(track)}
+                      onToggleFavorite={() => void toggleFavorite(track)}
+                      onAddToPlaylist={() => setAddToPlaylistTrack(track)}
+                      onDelete={() => {
+                        if (view.kind === 'playlist') void removeTrackFromCurrentPlaylist(track);
+                        else void deleteTrack(track);
+                      }}
+                      subtitle={
+                        view.kind === 'recent' && track.lastPlayedAt
+                          ? `${formatTime(track.duration)} • ${new Date(track.lastPlayedAt).toLocaleDateString('tr-TR')}`
+                          : undefined
+                      }
+                    />
+                  ))
+                )}
+              </div>
+            </div>
           </div>
         </div>
       ) : (
@@ -622,9 +709,17 @@ export default function App() {
             onOpenSettings={() => setSettingsOpen(true)}
             onCycleTheme={cycleThemeFromLogo}
             themeLocked={themeSettings.masterLocked}
+            scrollRef={listScrollRef}
           />
         </div>
       )}
+
+      {/* Flush right-edge sliding navigation rail (auto-hides when short or modal open) */}
+      <ScrollRail
+        containerRef={listScrollRef}
+        hidden={anyModalOpen}
+        itemCount={tab === 'kutuphane' ? viewTracks.length : playlists.length}
+      />
 
       <PlayerBar
         track={currentTrack}
@@ -680,18 +775,25 @@ export default function App() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         themeSettings={themeSettings}
+        customThemes={customThemes}
+        typography={typography}
+        onChangeTypography={setTypography}
+        onSaveTypography={saveTypographyNow}
         onChangeChannel={changeChannel}
-        onToggleChannelLock={toggleChannelLock}
-        onSelectChannel={selectChannel}
+        onToggleSingleChannel={toggleSingleChannel}
         onToggleMasterLock={toggleMasterLock}
+        onToggleUiMode={toggleUiMode}
         onChangeMenuBg={changeMenuBg}
-        onToggleMenuBgLock={toggleMenuBgLock}
-        onApplyPreset={applyPreset}
         onStepActiveChannel={stepActiveChannel}
         onSaveTheme={saveTheme}
         onResetTheme={resetTheme}
+        onSaveCustomTheme={saveCustomTheme}
+        onApplyCustomTheme={applyCustomTheme}
+        onDeleteCustomTheme={deleteCustomTheme}
         onOpenEqualizer={() => setEqOpen(true)}
         onOpenSleepTimer={() => setSleepOpen(true)}
+        sleepRemaining={player.sleepRemaining}
+        sleepEndOfTrack={player.sleepEndOfTrack}
         trackCount={tracks.length}
         playlistCount={playlists.length}
         appVersion={APP_VERSION}
@@ -700,9 +802,10 @@ export default function App() {
         onCheckUpdate={() => void autoUpdate.checkNow()}
       />
 
+      {/* Short theme switch / Tema Kilidi toast */}
       {themeToast && !autoUpdate.updating && (
         <div
-          className="toast-enter pointer-events-none fixed inset-x-0 top-[74px] z-[75] flex justify-center px-4"
+          className="toast-enter pointer-events-none fixed inset-x-0 top-[74px] z-[90] flex justify-center px-4"
           role="status"
           aria-live="polite"
         >
@@ -710,9 +813,9 @@ export default function App() {
             className="glass-3d-card flex items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold shadow-2xl"
             style={{
               borderColor: themeToast.locked
-                ? 'rgba(74, 222, 128, 0.72)'
-                : 'var(--theme-border-strong)',
-              color: themeToast.locked ? '#86efac' : 'var(--theme-active-bright)',
+                ? 'rgba(148, 163, 184, 0.7)'
+                : 'var(--sp-active)',
+              color: themeToast.locked ? 'var(--sp-surface-muted)' : 'var(--sp-active)',
             }}
           >
             {themeToast.locked ? (
@@ -721,8 +824,8 @@ export default function App() {
               <span
                 className="h-2.5 w-2.5 rounded-full border border-white/80"
                 style={{
-                  backgroundColor: 'var(--theme-active)',
-                  boxShadow: '0 0 8px var(--theme-active)',
+                  backgroundColor: 'var(--sp-active)',
+                  boxShadow: '0 0 8px var(--sp-active)',
                 }}
               />
             )}
@@ -733,7 +836,7 @@ export default function App() {
 
       {autoUpdate.updating && (
         <div
-          className="pointer-events-none fixed inset-x-0 top-4 z-[80] flex justify-center px-4"
+          className="pointer-events-none fixed inset-x-0 top-4 z-[95] flex justify-center px-4"
           role="status"
           aria-live="polite"
         >
@@ -744,11 +847,11 @@ export default function App() {
         </div>
       )}
 
-      {/* 3D Metallic Bottom Navigation */}
+      {/* Bottom Navigation inside Outer Frame */}
       <nav
-        className="glass-3d-topbar fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t px-4 py-2 backdrop-blur-lg"
+        className="glass-3d-topbar fixed inset-x-0 bottom-0 z-30 flex items-center gap-2.5 border-t px-3 py-2 backdrop-blur-md"
         style={{
-          borderTopColor: 'var(--theme-border-strong)',
+          borderTopColor: 'var(--sp-frame-border)',
           borderBottom: 'none',
         }}
       >
@@ -764,7 +867,6 @@ export default function App() {
               className={`glass-3d-btn flex flex-1 items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-bold ${
                 active ? 'glass-3d-btn-active' : ''
               }`}
-              style={active ? undefined : { color: 'var(--theme-inactive)' }}
             >
               <Icon size={18} />
               {label}
@@ -784,20 +886,20 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center gap-3">
-              <ListPlus size={20} style={{ color: 'var(--theme-active-bright)' }} />
-              <p className="font-bold" style={{ color: 'var(--theme-text)' }}>
+              <ListPlus size={20} style={{ color: 'var(--sp-active)' }} />
+              <p className="font-bold" style={{ color: 'var(--sp-surface-text)' }}>
                 Oynatma listesine ekle
               </p>
               <button
                 onClick={() => setAddToPlaylistTrack(null)}
-                className="glass-3d-btn ml-auto flex h-9 w-9 items-center justify-center rounded-xl text-white"
+                className="glass-3d-btn ml-auto flex h-9 w-9 items-center justify-center rounded-xl"
                 aria-label="Kapat"
               >
                 <X size={18} />
               </button>
             </div>
             {playlists.length === 0 ? (
-              <p className="text-sm" style={{ color: 'var(--theme-text-muted)' }}>
+              <p className="text-sm" style={{ color: 'var(--sp-surface-muted)' }}>
                 Önce Listeler sekmesinden bir oynatma listesi oluştur.
               </p>
             ) : (
@@ -809,12 +911,10 @@ export default function App() {
                       void addTrackToPlaylist(pl.id, addToPlaylistTrack.id);
                       setAddToPlaylistTrack(null);
                     }}
-                    className="glass-3d-btn rounded-xl px-4 py-3 text-left text-sm font-semibold text-white"
+                    className="glass-3d-btn rounded-xl px-4 py-3 text-left text-sm font-semibold"
                   >
                     {pl.name}
-                    <span style={{ color: 'var(--theme-text-muted)' }}>
-                      {' '}• {pl.trackIds.length} şarkı
-                    </span>
+                    <span className="opacity-75"> • {pl.trackIds.length} şarkı</span>
                   </button>
                 ))}
               </div>
@@ -822,6 +922,9 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Centralized Promise-based 3D Alert / Confirm / Prompt host */}
+      <SpDialogHost />
     </div>
   );
 }

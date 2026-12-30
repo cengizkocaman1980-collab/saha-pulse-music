@@ -1,5 +1,6 @@
 import { Music, Plus, Settings, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import type { RefObject } from 'react';
 import type { Playlist } from '../lib/db';
 import type { Track } from '../lib/db';
 import SahaPulseLogo from './SahaPulseLogo';
@@ -14,6 +15,7 @@ interface Props {
   onOpenSettings?: () => void;
   onCycleTheme?: () => void;
   themeLocked?: boolean;
+  scrollRef?: RefObject<HTMLDivElement>;
 }
 
 export default function PlaylistsScreen({
@@ -26,6 +28,7 @@ export default function PlaylistsScreen({
   onOpenSettings,
   onCycleTheme,
   themeLocked = false,
+  scrollRef,
 }: Props) {
   const [showInput, setShowInput] = useState(false);
   const [name, setName] = useState('');
@@ -39,25 +42,25 @@ export default function PlaylistsScreen({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto pb-44">
-      <header className="glass-3d-topbar flex items-center justify-between gap-2 px-3.5 pb-3 pt-3.5 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <header className="glass-3d-topbar flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-2.5 sm:px-3.5">
+        <div className="flex min-w-0 items-center gap-2">
           <SahaPulseLogo
             onClick={onCycleTheme}
-            ariaLabel={themeLocked ? 'Tema Kilidi açık' : 'Hazır tema değiştir'}
-            title={themeLocked ? 'Tema Kilidi açık' : 'Dokunarak temayı değiştir'}
+            ariaLabel={themeLocked ? 'Tema kilidi açık' : 'Hazır veya kayıtlı tema değiştir'}
+            title={themeLocked ? 'Tema kilidi açık' : 'Dokunarak temayı değiştir'}
           />
           <h1
-            className="truncate text-[17px] font-extrabold tracking-tight"
-            style={{ color: 'var(--theme-topbar-text)' }}
+            className="text-[16px] font-extrabold leading-tight sm:text-[18px]"
+            style={{ color: 'var(--sp-frame-text)' }}
           >
             Listeler
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             onClick={() => setShowInput((v) => !v)}
-            className="glass-3d-btn glass-3d-btn-active flex h-[42px] w-[42px] items-center justify-center rounded-full"
+            className="glass-3d-btn glass-3d-btn-active flex h-[40px] w-[40px] items-center justify-center rounded-full"
             aria-label="Yeni liste"
           >
             {showInput ? <X size={19} /> : <Plus size={19} />}
@@ -66,8 +69,7 @@ export default function PlaylistsScreen({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="glass-3d-btn flex h-[42px] w-[42px] items-center justify-center rounded-full"
-              style={{ color: 'var(--theme-topbar-text)' }}
+              className="glass-3d-btn flex h-[40px] w-[40px] items-center justify-center rounded-full"
               aria-label="Ayarlar"
               title="Ayarlar"
             >
@@ -77,86 +79,92 @@ export default function PlaylistsScreen({
         </div>
       </header>
 
-      {showInput && (
-        <div className="mx-4 mt-3 mb-2 flex gap-2">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && create()}
-            placeholder="Liste adı"
-            className="glass-3d-inset flex-1 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[var(--theme-active)]"
-            style={{ color: 'var(--theme-text)' }}
-            autoFocus
-          />
-          <button
-            onClick={create}
-            className="glass-3d-btn glass-3d-btn-active rounded-xl px-4 text-sm font-extrabold"
-          >
-            Ekle
-          </button>
-        </div>
-      )}
-
-      {playlists.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-          <div className="glass-3d-card flex h-20 w-20 items-center justify-center rounded-3xl">
-            <Music size={34} style={{ color: 'var(--theme-inactive)' }} />
-          </div>
-          <p className="text-sm font-medium" style={{ color: 'var(--theme-text-muted)' }}>
-            Henüz oynatma listesi yok
-          </p>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-col gap-2 px-3">
-          {playlists.map((pl) => (
-            <div
-              key={pl.id}
-              className="glass-3d-card flex items-center gap-3 rounded-2xl px-3 py-2.5"
-            >
-              <button
-                onClick={() => onOpen(pl)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left"
-              >
-                <div
-                  className="glass-3d-icon-box flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, var(--theme-active-bright) 0%, var(--theme-active) 55%, var(--theme-active-dark) 100%)',
-                    color: 'var(--theme-active-contrast)',
-                  }}
+      {/* Rounded Inner Main Panel inside --sp-frame */}
+      <div className="flex min-h-0 flex-1 flex-col px-1.5 pt-1.5 sm:px-2 sm:pt-2">
+        <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 pb-44 pt-3">
+            {showInput && (
+              <div className="mb-3 flex gap-2">
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && create()}
+                  placeholder="Liste adı"
+                  className="glass-3d-inset flex-1 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--sp-active)]"
+                  style={{ color: '#f4f8ff' }}
+                  autoFocus
+                />
+                <button
+                  onClick={create}
+                  className="glass-3d-btn glass-3d-btn-active rounded-xl px-4 text-sm font-extrabold"
                 >
-                  <Music size={20} />
+                  Ekle
+                </button>
+              </div>
+            )}
+
+            {playlists.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+                <div className="glass-3d-card flex h-20 w-20 items-center justify-center rounded-3xl">
+                  <Music size={34} style={{ color: 'var(--sp-text-muted)' }} />
                 </div>
-                <div className="min-w-0">
-                  <p
-                    className="truncate text-sm font-bold"
-                    style={{
-                      color:
-                        currentPlaylistId === pl.id
-                          ? 'var(--theme-active-bright)'
-                          : 'var(--theme-text)',
-                    }}
+                <p className="text-sm font-medium" style={{ color: 'var(--sp-text-muted)' }}>
+                  Henüz oynatma listesi yok
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {playlists.map((pl) => (
+                  <div
+                    key={pl.id}
+                    className="glass-3d-card flex items-center gap-3 rounded-2xl px-3 py-2.5"
                   >
-                    {pl.name}
-                  </p>
-                  <p className="text-xs" style={{ color: 'var(--theme-text-muted)' }}>
-                    {pl.trackIds.length} şarkı •{' '}
-                    {tracks.filter((t) => pl.trackIds.includes(t.id)).length} yüklü
-                  </p>
-                </div>
-              </button>
-              <button
-                onClick={() => onDelete(pl.id)}
-                className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
-                style={{ color: 'var(--theme-inactive)' }}
-                aria-label="Listeyi sil"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
+                    <button
+                      onClick={() => onOpen(pl)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <div
+                        className="glass-3d-icon-box flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 55%, var(--sp-active-dark) 100%)',
+                          color: 'var(--sp-active-contrast)',
+                        }}
+                      >
+                        <Music size={20} />
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          className="text-sm font-bold leading-snug"
+                          style={{
+                            color:
+                              currentPlaylistId === pl.id
+                                ? 'var(--sp-active)'
+                                : 'var(--sp-surface-text)',
+                          }}
+                        >
+                          {pl.name}
+                        </p>
+                        <p className="text-xs" style={{ color: 'var(--sp-surface-muted)' }}>
+                          {pl.trackIds.length} şarkı •{' '}
+                          {tracks.filter((t) => pl.trackIds.includes(t.id)).length} yüklü
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => onDelete(pl.id)}
+                      className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
+                      aria-label="Listeyi sil"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
