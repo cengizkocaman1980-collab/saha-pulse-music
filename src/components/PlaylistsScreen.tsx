@@ -2,6 +2,7 @@ import { Music, Plus, Settings, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import type { Playlist } from '../lib/db';
 import type { Track } from '../lib/db';
+import SahaPulseLogo from './SahaPulseLogo';
 
 interface Props {
   playlists: Playlist[];
@@ -11,6 +12,8 @@ interface Props {
   onOpen: (pl: Playlist) => void;
   currentPlaylistId: string | null;
   onOpenSettings?: () => void;
+  onCycleTheme?: () => void;
+  themeLocked?: boolean;
 }
 
 export default function PlaylistsScreen({
@@ -21,6 +24,8 @@ export default function PlaylistsScreen({
   onOpen,
   currentPlaylistId,
   onOpenSettings,
+  onCycleTheme,
+  themeLocked = false,
 }: Props) {
   const [showInput, setShowInput] = useState(false);
   const [name, setName] = useState('');
@@ -35,13 +40,20 @@ export default function PlaylistsScreen({
 
   return (
     <div className="flex-1 overflow-y-auto pb-44">
-      <header className="glass-3d-topbar flex items-center justify-between px-4 pb-3 pt-3.5">
-        <h1
-          className="text-xl font-extrabold"
-          style={{ color: 'var(--theme-topbar-text)' }}
-        >
-          Oynatma Listeleri
-        </h1>
+      <header className="glass-3d-topbar flex items-center justify-between gap-2 px-3.5 pb-3 pt-3.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <SahaPulseLogo
+            onClick={onCycleTheme}
+            ariaLabel={themeLocked ? 'Tema Kilidi açık' : 'Hazır tema değiştir'}
+            title={themeLocked ? 'Tema Kilidi açık' : 'Dokunarak temayı değiştir'}
+          />
+          <h1
+            className="truncate text-[17px] font-extrabold tracking-tight"
+            style={{ color: 'var(--theme-topbar-text)' }}
+          >
+            Listeler
+          </h1>
+        </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowInput((v) => !v)}

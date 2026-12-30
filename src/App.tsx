@@ -2,7 +2,9 @@ import {
   Library,
   ListMusic,
   ListPlus,
+  Lock,
   Music2,
+  RefreshCw,
   Search,
   Settings,
   Upload,
@@ -27,10 +29,12 @@ import {
   THEME_PRESETS,
   applyThemeToDocument,
   createDefaultTheme,
+  getNextPreset,
   loadThemeSettings,
   saveThemeSettings,
 } from './lib/theme';
 import type { PresetId, ThemeSettings, TubeChannelKey } from './lib/theme';
+import { APP_VERSION, useAutoUpdate } from './lib/useAutoUpdate';
 
 type Tab = 'kutuphane' | 'listeler';
 
@@ -57,11 +61,20 @@ export default function App() {
   const [sleepOpen, setSleepOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(loadThemeSettings);
+  const [themeToast, setThemeToast] = useState<{ text: string; locked: boolean } | null>(null);
   const [artworkUrls, setArtworkUrls] = useState<Record<string, string>>({});
+  const autoUpdate = useAutoUpdate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const tracksRef = useRef<Track[]>([]);
 
   tracksRef.current = tracks;
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current != null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     applyThemeToDocument(themeSettings);
@@ -167,6 +180,33 @@ export default function App() {
     setThemeSettings(next);
     saveThemeSettings(next);
   }, []);
+
+  const showThemeToast = useCallback((text: string, locked = false) => {
+    setThemeToast({ text, locked });
+    if (toastTimerRef.current != null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setThemeToast(null);
+      toastTimerRef.current = null;
+    }, 1800);
+  }, []);
+
+  const cycleThemeFromLogo = useCallback(() => {
+    if (themeSettings.masterLocked) {
+      showThemeToast('Tema Kilidi açık', true);
+      return;
+    }
+    const nextPreset = getNextPreset(themeSettings.presetId);
+    setThemeSettings((prev) => {
+      if (prev.masterLocked) return prev;
+      return {
+        ...prev,
+        presetId: nextPreset.id,
+        channels: { ...nextPreset.channels },
+        menuBg: nextPreset.menuBg,
+      };
+    });
+    showThemeToast(`Tema: ${nextPreset.label}`, false);
+  }, [themeSettings.masterLocked, themeSettings.presetId, showThemeToast]);
 
   const refreshArtwork = useCallback((ids: string[]) => {
     ids.forEach((id) => {
@@ -410,7 +450,27 @@ export default function App() {
                     </h1>
                   </>
                 ) : (
-                  <SahaPulseLogo variant="header" />
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <SahaPulseLogo
+                      onClick={cycleThemeFromLogo}
+                      ariaLabel={
+                        themeSettings.masterLocked
+                          ? 'Tema Kilidi açık'
+                          : 'Hazır tema değiştir'
+                      }
+                      title={
+                        themeSettings.masterLocked
+                          ? 'Tema Kilidi açık'
+                          : 'Dokunarak temayı değiştir'
+                      }
+                    />
+                    <h1
+                      className="truncate text-[17px] font-extrabold tracking-tight"
+                      style={{ color: 'var(--theme-topbar-text)' }}
+                    >
+                      Kitaplık
+                    </h1>
+                  </div>
                 )}
               </div>
               <div className="flex flex-shrink-0 items-center gap-2">
@@ -560,6 +620,8 @@ export default function App() {
             }}
             currentPlaylistId={view.kind === 'playlist' ? view.id : null}
             onOpenSettings={() => setSettingsOpen(true)}
+            onCycleTheme={cycleThemeFromLogo}
+            themeLocked={themeSettings.masterLocked}
           />
         </div>
       )}
@@ -632,7 +694,55 @@ export default function App() {
         onOpenSleepTimer={() => setSleepOpen(true)}
         trackCount={tracks.length}
         playlistCount={playlists.length}
+        appVersion={APP_VERSION}
+        checkingUpdate={autoUpdate.checking}
+        updateStatusMessage={autoUpdate.statusMessage}
+        onCheckUpdate={() => void autoUpdate.checkNow()}
       />
+
+      {themeToast && !autoUpdate.updating && (
+        <div
+          className="toast-enter pointer-events-none fixed inset-x-0 top-[74px] z-[75] flex justify-center px-4"
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            className="glass-3d-card flex items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold shadow-2xl"
+            style={{
+              borderColor: themeToast.locked
+                ? 'rgba(74, 222, 128, 0.72)'
+                : 'var(--theme-border-strong)',
+              color: themeToast.locked ? '#86efac' : 'var(--theme-active-bright)',
+            }}
+          >
+            {themeToast.locked ? (
+              <Lock size={14} strokeWidth={2.5} />
+            ) : (
+              <span
+                className="h-2.5 w-2.5 rounded-full border border-white/80"
+                style={{
+                  backgroundColor: 'var(--theme-active)',
+                  boxShadow: '0 0 8px var(--theme-active)',
+                }}
+              />
+            )}
+            <span>{themeToast.text}</span>
+          </div>
+        </div>
+      )}
+
+      {autoUpdate.updating && (
+        <div
+          className="pointer-events-none fixed inset-x-0 top-4 z-[80] flex justify-center px-4"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="glass-3d-btn glass-3d-btn-cyan flex items-center gap-2.5 rounded-full px-5 py-2.5 text-sm font-extrabold shadow-2xl">
+            <RefreshCw size={16} className="animate-spin" />
+            <span>Yeni sürüm yükleniyor...</span>
+          </div>
+        </div>
+      )}
 
       {/* 3D Metallic Bottom Navigation */}
       <nav

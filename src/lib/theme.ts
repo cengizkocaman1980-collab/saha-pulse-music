@@ -64,14 +64,14 @@ export const TUBE_CHANNELS: TubeChannelDef[] = [
   {
     key: 'logoF',
     label: 'Logo F.',
-    cssVar: '--color-logo-f',
+    cssVar: '--logo-bg',
     description: 'Logo zemin rengi',
   },
   {
     key: 'logoR',
     label: 'Logo R.',
-    cssVar: '--color-logo-r',
-    description: 'Logo yazı ve yıldırım parlama rengi',
+    cssVar: '--logo-fg',
+    description: 'Logo yazı ve nabız çizgisi rengi',
   },
 ];
 
@@ -182,12 +182,18 @@ export function getChannelDisplayHex(key: TubeChannelKey, pos: number): string {
     return rgbToHex(pos > 0.88 ? mixRgb([14, 19, 28], rgb, 0.35) : mixRgb([6, 9, 14], rgb, 0.16));
   }
   if (key === 'logoF') {
-    return rgbToHex(pos > 0.88 ? mixRgb([18, 25, 36], rgb, 0.3) : mixRgb([4, 7, 13], rgb, 0.24));
+    return rgbToHex(rgb);
   }
   if (key === 'cerceve') {
     return rgbToHex(mixRgb([18, 23, 33], rgb, 0.28));
   }
   return rgbToHex(rgb);
+}
+
+export function getNextPreset(currentId: PresetId | 'custom'): ThemePreset {
+  const idx = THEME_PRESETS.findIndex((p) => p.id === currentId);
+  if (idx === -1) return THEME_PRESETS[0];
+  return THEME_PRESETS[(idx + 1) % THEME_PRESETS.length];
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
@@ -358,17 +364,48 @@ export function applyThemeToDocument(settings: ThemeSettings): void {
   const aktifDarkRgb = mixRgb(aktifRgb, [0, 0, 0], 0.38);
   const aktifBrightRgb = mixRgb(aktifRgb, [255, 255, 255], 0.24);
 
-  const logoFTopRgb = mixRgb([20, 30, 44], logoFRaw, 0.28);
-  const logoFBottomRgb = mixRgb([4, 8, 14], logoFRaw, 0.16);
-  const logoRBrightRgb = mixRgb(logoRRgb, [255, 255, 255], 0.32);
+  // Logo F. (--logo-bg) preserves both bright & dark colors with automatic 3D depth shading
+  const logoBgRgb = logoFRaw;
+  const logoBgLum = relativeLuminance(logoBgRgb);
+  const logoBgTopRgb = mixRgb(logoBgRgb, [255, 255, 255], logoBgLum > 0.72 ? 0.36 : 0.24);
+  const logoBgBottomRgb = mixRgb(logoBgRgb, [0, 0, 0], logoBgLum > 0.72 ? 0.28 : 0.56);
 
-  // Requested exact CSS variables
+  // Logo R. (--logo-fg) drives SP, pulse line, and SAHA PULSE
+  const logoFgRgb = logoRRgb;
+  const logoFgBrightRgb = mixRgb(logoFgRgb, [255, 255, 255], 0.42);
+  const logoFgDeepRgb = mixRgb(logoFgRgb, [0, 0, 0], 0.32);
+
+  // Contrast-safe secondary labels ("Paradise" & "Music Player") on ANY --logo-bg
+  const logoSubHex = logoBgLum > 0.52 ? '#3b1d06' : '#fbbf24';
+  const logoSubBg =
+    logoBgLum > 0.52 ? 'rgba(255, 255, 255, 0.62)' : 'rgba(4, 8, 16, 0.62)';
+  const logoSubBorder =
+    logoBgLum > 0.52 ? 'rgba(59, 29, 6, 0.38)' : 'rgba(251, 191, 36, 0.45)';
+  const logoFgShadow =
+    logoBgLum > 0.58 ? 'rgba(0, 0, 0, 0.45)' : 'rgba(0, 0, 0, 0.68)';
+  const logoFgStroke =
+    logoBgLum > 0.52 ? 'rgba(15, 23, 42, 0.55)' : 'rgba(0, 0, 0, 0.32)';
+
+  // Requested live CSS variables
   root.style.setProperty('--color-aktif', rgbToHex(aktifRgb));
   root.style.setProperty('--color-pasif', rgbToHex(pasifRgb));
   root.style.setProperty('--color-cerceve', rgbToHex(cerceveEdgeRgb));
   root.style.setProperty('--color-fon', rgbToHex(fonBaseRgb));
-  root.style.setProperty('--color-logo-f', rgbToHex(logoFTopRgb));
-  root.style.setProperty('--color-logo-r', rgbToHex(logoRRgb));
+  root.style.setProperty('--color-logo-f', rgbToHex(logoBgRgb));
+  root.style.setProperty('--color-logo-r', rgbToHex(logoFgRgb));
+
+  // Standardized logo variables
+  root.style.setProperty('--logo-bg', rgbToHex(logoBgRgb));
+  root.style.setProperty('--logo-bg-top', rgbToHex(logoBgTopRgb));
+  root.style.setProperty('--logo-bg-bottom', rgbToHex(logoBgBottomRgb));
+  root.style.setProperty('--logo-fg', rgbToHex(logoFgRgb));
+  root.style.setProperty('--logo-fg-bright', rgbToHex(logoFgBrightRgb));
+  root.style.setProperty('--logo-fg-deep', rgbToHex(logoFgDeepRgb));
+  root.style.setProperty('--logo-fg-shadow', logoFgShadow);
+  root.style.setProperty('--logo-fg-stroke', logoFgStroke);
+  root.style.setProperty('--logo-sub', logoSubHex);
+  root.style.setProperty('--logo-sub-bg', logoSubBg);
+  root.style.setProperty('--logo-sub-border', logoSubBorder);
 
   // Derived glossy 3D theme tokens consumed across the entire app
   root.style.setProperty('--theme-bg', rgbToHex(fonBaseRgb));
@@ -394,10 +431,10 @@ export function applyThemeToDocument(settings: ThemeSettings): void {
   root.style.setProperty('--theme-hover', rgba(aktifRgb, 0.14));
   root.style.setProperty('--theme-hover-strong', rgba(aktifRgb, 0.2));
   root.style.setProperty('--theme-track', 'rgba(255, 255, 255, 0.18)');
-  root.style.setProperty('--theme-logo-bg-top', rgbToHex(logoFTopRgb));
-  root.style.setProperty('--theme-logo-bg-bottom', rgbToHex(logoFBottomRgb));
-  root.style.setProperty('--theme-logo-glow', rgba(logoRRgb, 0.78));
-  root.style.setProperty('--theme-logo-bright', rgbToHex(logoRBrightRgb));
+  root.style.setProperty('--theme-logo-bg-top', rgbToHex(logoBgTopRgb));
+  root.style.setProperty('--theme-logo-bg-bottom', rgbToHex(logoBgBottomRgb));
+  root.style.setProperty('--theme-logo-glow', rgba(logoFgRgb, 0.72));
+  root.style.setProperty('--theme-logo-bright', rgbToHex(logoFgBrightRgb));
 
   root.dataset.style3d = 'true';
 

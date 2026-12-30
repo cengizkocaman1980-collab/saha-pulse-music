@@ -8,8 +8,21 @@
   --color-pasif: #c9d6e5;
   --color-cerceve: #5f95bd;
   --color-fon: #080d16;
-  --color-logo-f: #16263b;
+  --color-logo-f: #2157d8;
   --color-logo-r: #00e5ff;
+
+  /* Standardized live logo tokens (Logo F. / Logo R.) */
+  --logo-bg: #2157d8;
+  --logo-bg-top: #5683ea;
+  --logo-bg-bottom: #0f275f;
+  --logo-fg: #00e5ff;
+  --logo-fg-bright: #98f4ff;
+  --logo-fg-deep: #009bb0;
+  --logo-fg-shadow: rgba(0, 0, 0, 0.65);
+  --logo-fg-stroke: rgba(0, 0, 0, 0.34);
+  --logo-sub: #fbbf24;
+  --logo-sub-bg: rgba(4, 8, 16, 0.62);
+  --logo-sub-border: rgba(251, 191, 36, 0.45);
 
   /* Derived 3D glossy hardware tokens */
   --theme-bg: #080d16;
@@ -438,6 +451,89 @@ select option {
   border: 2px solid #ffffff;
   border-radius: 50%;
   background: var(--theme-active-bright);
+}
+
+/* Exact 56x52px 3D glossy Saha Pulse badge logo */
+.saha-logo-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 13.5px;
+  background: transparent;
+  overflow: hidden;
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.72),
+    0 1px 3px rgba(0, 0, 0, 0.55),
+    0 0 12px var(--theme-logo-glow, rgba(0, 229, 255, 0.45));
+}
+
+.saha-logo-badge-lg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 84px;
+  height: 78px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  overflow: hidden;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.76),
+    0 2px 5px rgba(0, 0, 0, 0.58),
+    0 0 18px var(--theme-logo-glow, rgba(0, 229, 255, 0.52));
+}
+
+.saha-logo-interactive {
+  cursor: pointer;
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms ease;
+}
+
+.saha-logo-interactive:active {
+  transform: scale(0.93) translateY(1px);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.78),
+    0 0 8px var(--theme-logo-glow, rgba(0, 229, 255, 0.4));
+}
+
+/* Smooth reveal for contextual help box & theme preset toast */
+@keyframes help-box-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.help-box-enter {
+  animation: help-box-reveal 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes toast-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-enter {
+  animation: toast-pop 190ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Equalizer animation */

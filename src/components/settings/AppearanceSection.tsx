@@ -106,8 +106,8 @@ export default function AppearanceSection({
         <div className="glass-3d-console-inner flex flex-col gap-3.5 rounded-[20px] p-2.5 sm:p-4">
           {/* A) TOP CONTROL STRIP: Mini Logo + Tema Kilidi + M.Fonu Horizontal Slider */}
           <div className="glass-3d-inset flex items-center gap-2 rounded-2xl px-2 py-2 sm:gap-3 sm:px-3">
-            {/* Far left: Mini 3D SP logo badge */}
-            <SahaPulseLogo variant="mini" />
+            {/* Far left: Exact 56×52px 3D SP logo badge */}
+            <SahaPulseLogo />
 
             {/* Master "Tema Kilidi" button */}
             <button

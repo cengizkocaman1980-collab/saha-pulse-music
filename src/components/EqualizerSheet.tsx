@@ -1,7 +1,8 @@
-import { RotateCcw, Sliders } from 'lucide-react';
-import { useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { EQ_LABELS, EQ_PRESETS, loadEqSettings } from '../lib/equalizer';
 import type { EqSettings } from '../lib/equalizer';
+import ModalHeader from './ModalHeader';
 
 interface Props {
   open: boolean;
@@ -12,6 +13,11 @@ interface Props {
 export default function EqualizerSheet({ open, onClose, onApply }: Props) {
   const [settings, setSettings] = useState<EqSettings>(loadEqSettings);
   const [activePreset, setActivePreset] = useState<string>(settings.preset);
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  useEffect(() => {
+    setHelpOpen(false);
+  }, [open]);
 
   if (!open) return null;
 
@@ -41,21 +47,23 @@ export default function EqualizerSheet({ open, onClose, onApply }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end bg-black/65 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-white/10 bg-neutral-900 p-5 pb-10"
+        className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-white/15 bg-neutral-900 pb-10"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-5 flex items-center gap-3">
-          <Sliders size={20} className="text-emerald-400" />
-          <h2 className="font-semibold text-white">Ekolayzır</h2>
-          <button
-            onClick={onClose}
-            className="ml-auto rounded-full px-3 py-1.5 text-sm text-neutral-400 active:bg-white/10"
-          >
-            Kapat
-          </button>
-        </div>
+        <ModalHeader
+          title="Ekolayzır"
+          onBack={onClose}
+          helpOpen={helpOpen}
+          onToggleHelp={() => setHelpOpen((prev) => !prev)}
+          onCloseHelp={() => setHelpOpen(false)}
+          helpTitle="5 Bantlı Ekolayzır"
+          helpText="Ekolayzırı açıp hazır ses profillerinden birini seçebilir veya 5 frekans bandını -12 dB ile +12 dB arasında ayrı ayrı ayarlayabilirsin. Sıfırla düğmesi ayarları Düz profiline döndürür."
+          roundedTop
+        />
+
+        <div className="p-5 pb-0">
 
         <button
           onClick={toggleEnabled}
@@ -130,6 +138,7 @@ export default function EqualizerSheet({ open, onClose, onApply }: Props) {
           >
             <RotateCcw size={16} /> Sıfırla
           </button>
+        </div>
         </div>
       </div>
     </div>
