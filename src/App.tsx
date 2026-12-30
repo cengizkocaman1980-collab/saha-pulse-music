@@ -1,4 +1,5 @@
 import {
+  Heart,
   Library,
   ListMusic,
   ListPlus,
@@ -7,6 +8,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -18,7 +20,6 @@ import PlaylistsScreen from './components/PlaylistsScreen';
 import TrackRow from './components/TrackRow';
 import SettingsModal from './components/settings/SettingsModal';
 import SahaPulseLogo from './components/SahaPulseLogo';
-import ScrollRail from './components/ui/ScrollRail';
 import SpDialogHost, { spConfirm } from './components/ui/SpDialog';
 import type { Playlist, Track } from './lib/db';
 import { db } from './lib/db';
@@ -85,6 +86,7 @@ export default function App() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [addToPlaylistTrack, setAddToPlaylistTrack] = useState<Track | null>(null);
+  const [menuTrack, setMenuTrack] = useState<Track | null>(null);
   const [eqOpen, setEqOpen] = useState(false);
   const [sleepOpen, setSleepOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -105,7 +107,6 @@ export default function App() {
   const autoUpdate = useAutoUpdate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
-  const listScrollRef = useRef<HTMLDivElement>(null);
   const tracksRef = useRef<Track[]>([]);
 
   tracksRef.current = tracks;
@@ -653,8 +654,9 @@ export default function App() {
           ? 'Son Çalınanlar'
           : playlists.find((p) => p.id === view.id)?.name ?? 'Liste';
 
-  const anyModalOpen =
-    playerOpen || eqOpen || sleepOpen || settingsOpen || Boolean(addToPlaylistTrack);
+  const activeMenuTrack = menuTrack
+    ? tracks.find((t) => t.id === menuTrack.id) ?? menuTrack
+    : null;
 
   return (
     /* Visible outer frame shell driven live by --sp-frame (wraps header + rounded inner main panel) */
@@ -803,7 +805,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div ref={listScrollRef} className="flex-1 overflow-y-auto px-2 pb-44 sm:px-3">
+              <div className="flex-1 overflow-y-auto px-2 pb-[180px] sm:px-3">
                 {tracks.length === 0 ? (
                   <div className="flex flex-col items-center justify-center gap-4 px-6 pt-14 text-center">
                     <div className="glass-3d-card flex h-24 w-24 items-center justify-center rounded-3xl">
@@ -836,11 +838,7 @@ export default function App() {
                       playing={player.isPlaying}
                       onPlay={() => playFromList(track)}
                       onToggleFavorite={() => void toggleFavorite(track)}
-                      onAddToPlaylist={() => setAddToPlaylistTrack(track)}
-                      onDelete={() => {
-                        if (view.kind === 'playlist') void removeTrackFromCurrentPlaylist(track);
-                        else void deleteTrack(track);
-                      }}
+                      onOpenMenu={() => setMenuTrack(track)}
                       subtitle={
                         view.kind === 'recent' && track.lastPlayedAt
                           ? `${formatTime(track.duration)} • ${new Date(track.lastPlayedAt).toLocaleDateString('tr-TR')}`
@@ -868,17 +866,9 @@ export default function App() {
             onOpenSettings={() => setSettingsOpen(true)}
             onCycleTheme={cycleThemeFromLogo}
             themeLocked={themeSettings.masterLocked}
-            scrollRef={listScrollRef}
           />
         </div>
       )}
-
-      {/* Flush right-edge sliding navigation rail (auto-hides when short or modal open) */}
-      <ScrollRail
-        containerRef={listScrollRef}
-        hidden={anyModalOpen}
-        itemCount={tab === 'kutuphane' ? viewTracks.length : playlists.length}
-      />
 
       <PlayerBar
         track={currentTrack}
@@ -1097,6 +1087,104 @@ export default function App() {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Root-level 3D Track Actions Modal (z-[9999], never clipped by TrackRow) */}
+      {activeMenuTrack && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/68 p-3 pb-6 backdrop-blur-sm sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeMenuTrack.title} seçenekleri`}
+          onClick={() => setMenuTrack(null)}
+        >
+          <div
+            className="glass-3d-card help-box-enter w-full max-w-sm rounded-3xl p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3.5 flex items-start justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
+                <p
+                  className="text-[15px] font-extrabold leading-snug line-clamp-2"
+                  style={{ color: 'var(--sp-surface-text)' }}
+                >
+                  {activeMenuTrack.title}
+                </p>
+                <p
+                  className="mt-0.5 text-xs leading-tight line-clamp-1"
+                  style={{ color: 'var(--sp-surface-muted)' }}
+                >
+                  {activeMenuTrack.artist || 'Bilinmeyen Sanatçı'}
+                  {activeMenuTrack.album ? ` • ${activeMenuTrack.album}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuTrack(null)}
+                className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
+                aria-label="Kapat"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = activeMenuTrack;
+                  setMenuTrack(null);
+                  setAddToPlaylistTrack(target);
+                }}
+                className="glass-3d-btn flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold"
+              >
+                <ListPlus size={19} className="flex-shrink-0" />
+                <span>Oynatma Listesine Ekle</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void toggleFavorite(activeMenuTrack);
+                }}
+                className="glass-3d-btn flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold"
+              >
+                <Heart
+                  size={19}
+                  className={`flex-shrink-0 ${
+                    activeMenuTrack.favorite ? 'fill-rose-500 text-rose-500' : ''
+                  }`}
+                />
+                <span>
+                  {activeMenuTrack.favorite
+                    ? 'Favorilerden Çıkar'
+                    : 'Favorilere Ekle'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const target = activeMenuTrack;
+                  setMenuTrack(null);
+                  if (view.kind === 'playlist') {
+                    void removeTrackFromCurrentPlaylist(target);
+                  } else {
+                    void deleteTrack(target);
+                  }
+                }}
+                className="glass-3d-btn glass-3d-btn-danger flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold"
+              >
+                <Trash2 size={19} className="flex-shrink-0" />
+                <span>
+                  {view.kind === 'playlist'
+                    ? 'Listeden Kaldır'
+                    : 'Şarkıyı Kaldır / Sil'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       )}

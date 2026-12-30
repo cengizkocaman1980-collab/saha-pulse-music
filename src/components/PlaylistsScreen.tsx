@@ -1,6 +1,5 @@
 import { Music, Plus, Settings, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import type { RefObject } from 'react';
 import type { Playlist } from '../lib/db';
 import type { Track } from '../lib/db';
 import SahaPulseLogo from './SahaPulseLogo';
@@ -15,7 +14,6 @@ interface Props {
   onOpenSettings?: () => void;
   onCycleTheme?: () => void;
   themeLocked?: boolean;
-  scrollRef?: RefObject<HTMLDivElement>;
 }
 
 export default function PlaylistsScreen({
@@ -28,7 +26,6 @@ export default function PlaylistsScreen({
   onOpenSettings,
   onCycleTheme,
   themeLocked = false,
-  scrollRef,
 }: Props) {
   const [showInput, setShowInput] = useState(false);
   const [name, setName] = useState('');
@@ -82,7 +79,7 @@ export default function PlaylistsScreen({
       {/* Rounded Inner Main Panel inside --sp-frame */}
       <div className="flex min-h-0 flex-1 flex-col px-1.5 pt-1.5 sm:px-2 sm:pt-2">
         <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]">
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 pb-44 pt-3">
+          <div className="flex-1 overflow-y-auto px-3 pb-[180px] pt-3">
             {showInput && (
               <div className="mb-3 flex gap-2">
                 <input

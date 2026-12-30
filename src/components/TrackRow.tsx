@@ -1,5 +1,4 @@
-import { Heart, ListPlus, MoreVertical, Play, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Heart, MoreVertical, Play } from 'lucide-react';
 import type { Track } from '../lib/db';
 import { formatTime } from '../lib/format';
 
@@ -10,8 +9,7 @@ interface Props {
   playing: boolean;
   onPlay: () => void;
   onToggleFavorite: () => void;
-  onAddToPlaylist: () => void;
-  onDelete: () => void;
+  onOpenMenu: () => void;
   subtitle?: string;
 }
 
@@ -22,12 +20,9 @@ export default function TrackRow({
   playing,
   onPlay,
   onToggleFavorite,
-  onAddToPlaylist,
-  onDelete,
+  onOpenMenu,
   subtitle,
 }: Props) {
-  const [menuOpen, setMenuOpen] = useState(false);
-
   return (
     <div
       className="glass-3d-card relative my-1.5 flex items-center gap-2.5 rounded-2xl px-2.5 py-2 transition-all"
@@ -109,7 +104,7 @@ export default function TrackRow({
       <button
         onClick={onToggleFavorite}
         className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
-        aria-label="Favorilere ekle"
+        aria-label={track.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
       >
         <Heart
           size={16}
@@ -118,38 +113,13 @@ export default function TrackRow({
       </button>
 
       <button
-        onClick={() => setMenuOpen((v) => !v)}
+        type="button"
+        onClick={onOpenMenu}
         className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
         aria-label="Seçenekler"
       >
         <MoreVertical size={16} />
       </button>
-
-      {menuOpen && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
-          <div className="glass-3d-card absolute right-2 top-12 z-40 w-52 overflow-hidden rounded-2xl p-1.5">
-            <button
-              onClick={() => {
-                setMenuOpen(false);
-                onAddToPlaylist();
-              }}
-              className="glass-3d-btn mb-1 flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
-            >
-              <ListPlus size={17} /> Oynatma listesine ekle
-            </button>
-            <button
-              onClick={() => {
-                setMenuOpen(false);
-                onDelete();
-              }}
-              className="glass-3d-btn glass-3d-btn-danger flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
-            >
-              <Trash2 size={17} /> Şarkıyı sil
-            </button>
-          </div>
-        </>
-      )}
     </div>
   );
 }
