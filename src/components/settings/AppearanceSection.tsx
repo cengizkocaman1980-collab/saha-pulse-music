@@ -9,6 +9,7 @@ import {
 import type {
   CustomTheme,
   DimensionMode,
+  GlassOpticsSettings,
   LockableChannelKey,
   ThemeSettings,
   TubeChannelKey,
@@ -21,6 +22,7 @@ import SahaPulseLogo from '../SahaPulseLogo';
 import { spConfirm } from '../ui/SpDialog';
 import ColorTube from './ColorTube';
 import CustomThemesModal from './CustomThemesModal';
+import GlassOpticsTab from './GlassOpticsTab';
 
 interface Props {
   settings: ThemeSettings;
@@ -44,6 +46,9 @@ interface Props {
   onSaveCustomTheme: (name: string) => void;
   onApplyCustomTheme: (theme: CustomTheme) => void;
   onDeleteCustomTheme: (id: string) => void;
+  glassOptics: GlassOpticsSettings;
+  onChangeGlassOptics: (next: GlassOpticsSettings) => void;
+  onResetGlassOptics: () => void;
 }
 
 export default function AppearanceSection({
@@ -68,7 +73,11 @@ export default function AppearanceSection({
   onSaveCustomTheme,
   onApplyCustomTheme,
   onDeleteCustomTheme,
+  glassOptics,
+  onChangeGlassOptics,
+  onResetGlassOptics,
 }: Props) {
+  const [activeTab, setActiveTab] = useState<'renkler' | 'isik'>('renkler');
   const [saveFlash, setSaveFlash] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const menuTrackRef = useRef<HTMLDivElement>(null);
@@ -178,6 +187,16 @@ export default function AppearanceSection({
   };
 
   const handleResetClick = async () => {
+    if (activeTab === 'isik') {
+      const ok = await spConfirm(
+        'Işık ve yansıma ayarları varsayılan değerlere sıfırlansın mı?',
+        'Işık Ayarlarını Sıfırla',
+        'Sıfırla',
+        true
+      );
+      if (ok) onResetGlassOptics();
+      return;
+    }
     const ok = await spConfirm(
       'Tüm 6+1 renk tüpü varsayılan Karbon temasına sıfırlansın mı?',
       'Renkleri Sıfırla',
@@ -382,51 +401,84 @@ export default function AppearanceSection({
             </div>
           </div>
 
-          {/* C + D) STRICT 6-COLUMN NON-OVERLAPPING LOCK SWITCH ROW + 6 TALL LIVE-COLORED GLASS TUBES */}
-          <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
-            {/* Strict 6-column CSS Grid for compact capsule lock switches — zero overlap even at 360px */}
-            <div className="grid flex-shrink-0 grid-cols-6 items-center justify-items-center gap-[4px] sm:gap-2">
-              {TUBE_CHANNELS.map((channel) => {
-                const active =
-                  !settings.masterLocked && settings.unlockedChannel === channel.key;
-                return (
-                  <button
-                    key={channel.key}
-                    type="button"
-                    onClick={() => onToggleSingleChannel(channel.key)}
-                    disabled={settings.masterLocked}
-                    aria-label={`${channel.label} kanalı ${active ? 'açık' : 'kilitli'}`}
-                    aria-pressed={active}
-                    className={`relative box-border flex h-[22px] w-full max-w-[40px] items-center rounded-full p-[2px] transition-all active:scale-95 disabled:opacity-50 ${
-                      active ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
-                    }`}
-                  >
-                    <span
-                      className="glass-3d-knob h-[14px] w-[14px] flex-shrink-0 rounded-full transition-transform duration-150"
-                      style={{
-                        transform: active ? 'translateX(18px)' : 'translateX(0px)',
-                      }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* 6 Tall Live-Colored Spectrum Tubes (stable keys + memoized callback) */}
-            <div className="grid min-h-0 flex-1 grid-cols-6 gap-[4px] sm:gap-2">
-              {TUBE_CHANNELS.map((channel) => (
-                <ColorTube
-                  key={channel.key}
-                  channelKey={channel.key}
-                  label={channel.label}
-                  position={settings.channels[channel.key]}
-                  isUnlocked={settings.unlockedChannel === channel.key}
-                  masterLocked={settings.masterLocked}
-                  onChange={onChangeChannel}
-                />
-              ))}
-            </div>
+          {/* TAB SWITCHER: Renkler | Işık & Yansıma */}
+          <div className="sp-console-inset grid flex-shrink-0 grid-cols-2 gap-1.5 rounded-full p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('renkler')}
+              aria-pressed={activeTab === 'renkler'}
+              className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full text-[11.5px] font-bold leading-none ${
+                activeTab === 'renkler' ? 'glass-3d-btn-active' : ''
+              }`}
+            >
+              Renkler
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('isik')}
+              aria-pressed={activeTab === 'isik'}
+              className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full text-[11.5px] font-bold leading-none ${
+                activeTab === 'isik' ? 'glass-3d-btn-active' : ''
+              }`}
+            >
+              Işık &amp; Yansıma
+            </button>
           </div>
+
+          {activeTab === 'renkler' ? (
+            /* C + D) STRICT 6-COLUMN NON-OVERLAPPING LOCK SWITCH ROW + 6 TALL LIVE-COLORED GLASS TUBES */
+            <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
+              {/* Strict 6-column CSS Grid for compact capsule lock switches — zero overlap even at 360px */}
+              <div className="grid flex-shrink-0 grid-cols-6 items-center justify-items-center gap-[4px] sm:gap-2">
+                {TUBE_CHANNELS.map((channel) => {
+                  const active =
+                    !settings.masterLocked && settings.unlockedChannel === channel.key;
+                  return (
+                    <button
+                      key={channel.key}
+                      type="button"
+                      onClick={() => onToggleSingleChannel(channel.key)}
+                      disabled={settings.masterLocked}
+                      aria-label={`${channel.label} kanalı ${active ? 'açık' : 'kilitli'}`}
+                      aria-pressed={active}
+                      className={`relative box-border flex h-[22px] w-full max-w-[40px] items-center rounded-full p-[2px] transition-all active:scale-95 disabled:opacity-50 ${
+                        active ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
+                      }`}
+                    >
+                      <span
+                        className="glass-3d-knob h-[14px] w-[14px] flex-shrink-0 rounded-full transition-transform duration-150"
+                        style={{
+                          transform: active ? 'translateX(18px)' : 'translateX(0px)',
+                        }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 6 Tall Live-Colored Spectrum Tubes (stable keys + memoized callback) */}
+              <div className="grid min-h-0 flex-1 grid-cols-6 gap-[4px] sm:gap-2">
+                {TUBE_CHANNELS.map((channel) => (
+                  <ColorTube
+                    key={channel.key}
+                    channelKey={channel.key}
+                    label={channel.label}
+                    position={settings.channels[channel.key]}
+                    isUnlocked={settings.unlockedChannel === channel.key}
+                    masterLocked={settings.masterLocked}
+                    onChange={onChangeChannel}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <GlassOpticsTab
+              optics={glassOptics}
+              dimension={settings.dimension}
+              onChange={onChangeGlassOptics}
+              onReset={onResetGlassOptics}
+            />
+          )}
 
           {/* E) COMPACT BOTTOM 5-BUTTON BAR (42x36px) */}
           <div className="flex flex-shrink-0 items-center justify-between gap-2 pt-0.5">

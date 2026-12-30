@@ -35,10 +35,26 @@ export interface ThemePreset extends ThemePaletteValues {
   dotColor: string;
 }
 
+export interface GlassOpticsSettings {
+  /** --sp-glass-top-opacity: 0.00 .. 0.85 (default 0.58) */
+  topOpacity: number;
+  /** --sp-glass-top-height: 25 .. 65 % (default 48) */
+  topHeight: number;
+  /** --sp-glass-bottom-opacity: 0.00 .. 0.55 (default 0.24) */
+  bottomOpacity: number;
+  /** --sp-glass-edge-opacity: 0.00 .. 0.60 (default 0.28) */
+  edgeOpacity: number;
+  /** --sp-glass-depth: 0.00 .. 1.00 (default 0.60) */
+  depth: number;
+  /** --sp-glass-convex: 0.00 .. 1.00 (default 0.55) */
+  convex: number;
+}
+
 export interface CustomTheme extends ThemePaletteValues {
   id: string;
   name: string;
   dimension?: DimensionMode;
+  glassOptics?: GlassOpticsSettings;
   createdAt: number;
 }
 
@@ -65,6 +81,7 @@ export interface TypographySettings {
 export const THEME_STORAGE_KEY = 'sp_music_theme_state';
 export const CUSTOM_THEMES_STORAGE_KEY = 'sp_music_custom_themes';
 export const TYPOGRAPHY_STORAGE_KEY = 'sp_music_typography';
+export const GLASS_OPTICS_STORAGE_KEY = 'sp_music_glass_optics';
 
 // High-resolution 2,400+ step color motor resolution
 export const COLOR_STEPS = 2400;
@@ -377,6 +394,33 @@ export function createDefaultTypography(): TypographySettings {
   };
 }
 
+export function createDefaultGlassOptics(): GlassOpticsSettings {
+  return {
+    topOpacity: 0.58,
+    topHeight: 48,
+    bottomOpacity: 0.24,
+    edgeOpacity: 0.28,
+    depth: 0.6,
+    convex: 0.55,
+  };
+}
+
+export function normalizeGlassOptics(raw: unknown): GlassOpticsSettings {
+  const defaults = createDefaultGlassOptics();
+  if (!raw || typeof raw !== 'object') return defaults;
+  const obj = raw as Partial<Record<keyof GlassOpticsSettings, unknown>>;
+  const num = (v: unknown, min: number, max: number, fb: number): number =>
+    typeof v === 'number' && Number.isFinite(v) ? clamp(v, min, max) : fb;
+  return {
+    topOpacity: Number(num(obj.topOpacity, 0, 0.85, defaults.topOpacity).toFixed(2)),
+    topHeight: Math.round(num(obj.topHeight, 25, 65, defaults.topHeight)),
+    bottomOpacity: Number(num(obj.bottomOpacity, 0, 0.55, defaults.bottomOpacity).toFixed(2)),
+    edgeOpacity: Number(num(obj.edgeOpacity, 0, 0.6, defaults.edgeOpacity).toFixed(2)),
+    depth: Number(num(obj.depth, 0, 1, defaults.depth).toFixed(2)),
+    convex: Number(num(obj.convex, 0, 1, defaults.convex).toFixed(2)),
+  };
+}
+
 const VALID_CHANNELS = new Set<string>([
   'aktif',
   'pasif',
@@ -497,6 +541,8 @@ export function loadCustomThemes(): CustomTheme[] {
               : defaults.menuBg,
           dimension:
             item.dimension != null ? normalizeDimension(item.dimension, 'cam') : undefined,
+          glassOptics:
+            item.glassOptics != null ? normalizeGlassOptics(item.glassOptics) : undefined,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         };
       });
@@ -548,6 +594,36 @@ export function saveTypographySettings(settings: TypographySettings): void {
   } catch {
     // ignore storage errors
   }
+}
+
+export function loadGlassOptics(): GlassOpticsSettings {
+  try {
+    const raw = localStorage.getItem(GLASS_OPTICS_STORAGE_KEY);
+    if (!raw) return createDefaultGlassOptics();
+    return normalizeGlassOptics(JSON.parse(raw));
+  } catch {
+    return createDefaultGlassOptics();
+  }
+}
+
+export function saveGlassOptics(optics: GlassOpticsSettings): void {
+  try {
+    localStorage.setItem(GLASS_OPTICS_STORAGE_KEY, JSON.stringify(normalizeGlassOptics(optics)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function applyGlassOpticsToDocument(optics: GlassOpticsSettings): void {
+  if (typeof document === 'undefined') return;
+  const o = normalizeGlassOptics(optics);
+  const root = document.documentElement;
+  root.style.setProperty('--sp-glass-top-opacity', o.topOpacity.toFixed(2));
+  root.style.setProperty('--sp-glass-top-height', `${o.topHeight}%`);
+  root.style.setProperty('--sp-glass-bottom-opacity', o.bottomOpacity.toFixed(2));
+  root.style.setProperty('--sp-glass-edge-opacity', o.edgeOpacity.toFixed(2));
+  root.style.setProperty('--sp-glass-depth', o.depth.toFixed(2));
+  root.style.setProperty('--sp-glass-convex', o.convex.toFixed(2));
 }
 
 export interface CyclableThemeEntry {
@@ -643,7 +719,7 @@ export function applyThemeToDocument(
   const logoBgRgb = getHighResRgb(channels.logoF);
   const logoFgRgb = getHighResRgb(channels.logoR);
 
-  // 1) Active (--sp-active) — strong glossy light-to-dark lens contrast
+  // 1) Active (--sp-active) — balanced convex glass + matte satin tokens
   const activeLum = relativeLuminance(activeRgb);
   const activeBrightRgb = mixRgb(
     activeRgb,
@@ -655,13 +731,19 @@ export function applyThemeToDocument(
     [0, 0, 0],
     activeLum < 0.08 ? 0.28 : 0.48
   );
+  // Balanced Cam body keeps active color saturated from top to bottom (no inverted-trapezoid darkening)
+  const activeCamTopRgb = mixRgb(activeRgb, [255, 255, 255], activeLum > 0.72 ? 0.14 : 0.18);
+  const activeCamBottomRgb = mixRgb(activeRgb, [0, 0, 0], activeLum < 0.08 ? 0.1 : 0.18);
+  // Soft velvety Mat tones (subtle tonal separation, zero harsh shine)
+  const activeMatTopRgb = mixRgb(activeRgb, [255, 255, 255], activeLum > 0.72 ? 0.08 : 0.1);
+  const activeMatBottomRgb = mixRgb(activeRgb, [0, 0, 0], activeLum < 0.08 ? 0.12 : 0.18);
   const activeBorderRgb =
     activeLum > 0.65
       ? mixRgb(activeRgb, [255, 255, 255], 0.55)
       : mixRgb(activeRgb, [255, 255, 255], 0.48);
   const activeContrast = contrastText(activeRgb, true);
 
-  // 2) Passive (--sp-passive) — rich 3D metallic glass contrast
+  // 2) Passive (--sp-passive) — balanced convex glass + matte satin tokens
   const passiveLum = relativeLuminance(passiveRgb);
   const passiveTopRgb = mixRgb(
     passiveRgb,
@@ -673,6 +755,12 @@ export function applyThemeToDocument(
     [0, 0, 0],
     passiveLum < 0.08 ? 0.24 : 0.46
   );
+  // Balanced Cam body stays rich & symmetrical top-to-bottom
+  const passiveCamTopRgb = mixRgb(passiveRgb, [255, 255, 255], passiveLum > 0.72 ? 0.12 : 0.16);
+  const passiveCamBottomRgb = mixRgb(passiveRgb, [0, 0, 0], passiveLum < 0.08 ? 0.08 : 0.18);
+  // Velvety Mat body (gentle depth without any specular glare)
+  const passiveMatTopRgb = mixRgb(passiveRgb, [255, 255, 255], passiveLum > 0.72 ? 0.06 : 0.09);
+  const passiveMatBottomRgb = mixRgb(passiveRgb, [0, 0, 0], passiveLum < 0.08 ? 0.1 : 0.18);
   const passiveBorderRgb =
     passiveLum > 0.55
       ? mixRgb(passiveRgb, [15, 23, 42], 0.38)
@@ -734,6 +822,10 @@ export function applyThemeToDocument(
   root.style.setProperty('--sp-active', rgbToHex(activeRgb));
   root.style.setProperty('--sp-active-bright', rgbToHex(activeBrightRgb));
   root.style.setProperty('--sp-active-dark', rgbToHex(activeDarkRgb));
+  root.style.setProperty('--sp-active-cam-top', rgbToHex(activeCamTopRgb));
+  root.style.setProperty('--sp-active-cam-bottom', rgbToHex(activeCamBottomRgb));
+  root.style.setProperty('--sp-active-mat-top', rgbToHex(activeMatTopRgb));
+  root.style.setProperty('--sp-active-mat-bottom', rgbToHex(activeMatBottomRgb));
   root.style.setProperty('--sp-active-border', rgba(activeBorderRgb, 0.92));
   root.style.setProperty('--sp-active-contrast', activeContrast.text);
   root.style.setProperty(
@@ -743,11 +835,17 @@ export function applyThemeToDocument(
       : '0 1px 2px rgba(0, 0, 0, 0.65)'
   );
   root.style.setProperty('--sp-active-soft', rgba(activeRgb, 0.22));
+  root.style.setProperty('--sp-active-tint', rgba(activeRgb, 0.13));
+  root.style.setProperty('--sp-active-ring', rgba(activeRgb, 0.46));
   root.style.setProperty('--sp-active-glow', rgba(activeRgb, 0.55));
 
   root.style.setProperty('--sp-passive', rgbToHex(passiveRgb));
   root.style.setProperty('--sp-passive-top', rgbToHex(passiveTopRgb));
   root.style.setProperty('--sp-passive-bottom', rgbToHex(passiveBottomRgb));
+  root.style.setProperty('--sp-passive-cam-top', rgbToHex(passiveCamTopRgb));
+  root.style.setProperty('--sp-passive-cam-bottom', rgbToHex(passiveCamBottomRgb));
+  root.style.setProperty('--sp-passive-mat-top', rgbToHex(passiveMatTopRgb));
+  root.style.setProperty('--sp-passive-mat-bottom', rgbToHex(passiveMatBottomRgb));
   root.style.setProperty('--sp-passive-contrast', passiveContrast.text);
   root.style.setProperty(
     '--sp-passive-text-shadow',

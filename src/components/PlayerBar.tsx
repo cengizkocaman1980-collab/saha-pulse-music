@@ -155,7 +155,6 @@ export default function PlayerBar(props: PlayerBarProps) {
   //  2) Tube color mode + track has cover art -> clean cover art edge-to-edge
   //  3) Tube color mode + NO cover art -> live --sp-music-bg + live 60fps AudioVisualizer!
   const isTubeMode = activeScreenTheme.kind === 'tube';
-  const showTubeArtwork = isTubeMode && Boolean(artworkUrl);
   const showVisualizer = isTubeMode && !artworkUrl;
 
   const handleClosePlayer = () => {
@@ -185,25 +184,34 @@ export default function PlayerBar(props: PlayerBarProps) {
             aria-label="Şimdi Çalıyor ekranını aç"
           >
             <div
-              className="relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl border"
-              style={{ borderColor: 'var(--sp-frame-border)' }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onTogglePlay();
+              }}
+              className={`glass-3d-btn relative flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full ${
+                isPlaying ? 'glass-3d-btn-active' : ''
+              }`}
+              aria-hidden="true"
             >
-              <ScreenThemeBackdrop
-                selection={activeScreenTheme}
-                mediaUrl={activeScreenThemeUrl}
-                mediaMeta={activeScreenThemeMeta}
-                artworkUrl={artworkUrl}
-                isPlaying={isPlaying}
-                showArtworkWhenTube
-                className="h-full w-full"
-              />
-              {!showTubeArtwork && isTubeMode && (
-                <div
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                  style={{ color: 'var(--sp-music-fg)' }}
-                >
-                  <Play size={15} />
-                </div>
+              {artworkUrl ? (
+                <>
+                  <img
+                    src={artworkUrl}
+                    alt=""
+                    className="h-full w-full rounded-full object-cover"
+                  />
+                  <span className="sp-btn-overlay flex items-center justify-center rounded-full bg-black/38 text-white">
+                    {isPlaying ? (
+                      <Pause size={16} className="fill-current" />
+                    ) : (
+                      <Play size={16} className="translate-x-[1px] fill-current" />
+                    )}
+                  </span>
+                </>
+              ) : isPlaying ? (
+                <Pause size={17} className="fill-current" />
+              ) : (
+                <Play size={17} className="translate-x-[1px] fill-current" />
               )}
             </div>
             <div className="min-w-0 flex-1">
@@ -225,7 +233,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 e.stopPropagation();
                 onToggleFavorite();
               }}
-              className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
+              className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full"
             >
               <Heart
                 size={16}
@@ -237,7 +245,9 @@ export default function PlayerBar(props: PlayerBarProps) {
                 e.stopPropagation();
                 onTogglePlay();
               }}
-              className="glass-3d-btn glass-3d-btn-active flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full"
+              className={`glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${
+                isPlaying ? 'glass-3d-btn-active' : ''
+              }`}
             >
               {isPlaying ? (
                 <Pause size={18} className="fill-current" />

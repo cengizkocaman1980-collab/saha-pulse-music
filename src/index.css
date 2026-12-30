@@ -7,18 +7,36 @@
   --sp-active: #00d4ff;
   --sp-active-bright: #75e8ff;
   --sp-active-dark: #007f99;
+  --sp-active-cam-top: #2ee0ff;
+  --sp-active-cam-bottom: #00aecf;
+  --sp-active-mat-top: #1ad8ff;
+  --sp-active-mat-bottom: #00aecf;
   --sp-active-border: rgba(200, 246, 255, 0.9);
   --sp-active-contrast: #071019;
   --sp-active-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
   --sp-active-soft: rgba(0, 212, 255, 0.22);
+  --sp-active-tint: rgba(0, 212, 255, 0.13);
+  --sp-active-ring: rgba(0, 212, 255, 0.46);
   --sp-active-glow: rgba(0, 212, 255, 0.55);
 
   --sp-passive: #1e293b;
   --sp-passive-top: #506076;
   --sp-passive-bottom: #111824;
+  --sp-passive-cam-top: #424f63;
+  --sp-passive-cam-bottom: #182130;
+  --sp-passive-mat-top: #323c4e;
+  --sp-passive-mat-bottom: #182130;
   --sp-passive-contrast: #f4f8ff;
   --sp-passive-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
   --sp-passive-border: rgba(186, 204, 226, 0.62);
+
+  /* Live Glass Optics controls (sp_music_glass_optics) */
+  --sp-glass-top-opacity: 0.58;
+  --sp-glass-top-height: 48%;
+  --sp-glass-bottom-opacity: 0.24;
+  --sp-glass-edge-opacity: 0.28;
+  --sp-glass-depth: 0.60;
+  --sp-glass-convex: 0.55;
 
   --sp-frame: #182334;
   --sp-frame-top: #324056;
@@ -179,8 +197,8 @@ select option {
 
 /* =================================================================
    3 INDEPENDENT BUTTON STYLE MODES:
-     - Mat (default base rules): current soft velvety frameless 3D
-     - Cam (data-dimension="cam"): high-gloss oval epoxy-glass 3D
+     - Mat (default base rules): truly matte velvety 3D (ZERO gloss sheen!)
+     - Cam (data-dimension="cam"): live convex glossy epoxy-glass 3D
      - Modern (data-dimension="modern"): flat clean 2D modern
    All modes honor live --sp-active / --sp-passive color tubes.
    All Save / Delete / Cyan variants bind strictly to --sp-passive.
@@ -203,125 +221,55 @@ select option {
   transform: translateZ(0);
 }
 
-/* Base MAT mode frameless velvety 3D passive button (--sp-passive) */
+/* Base MAT mode: velvety satin-matte 3D passive button (--sp-passive), ZERO gloss/sheen/edge */
 .glass-3d-btn,
 .glass-3d-btn-cyan,
 .sp-save-disk-btn,
 .glass-3d-btn-danger {
   background: linear-gradient(
     180deg,
-    var(--sp-passive-top) 0%,
+    var(--sp-passive-mat-top) 0%,
     var(--sp-passive) 52%,
-    var(--sp-passive-bottom) 100%
+    var(--sp-passive-mat-bottom) 100%
   );
   color: var(--sp-passive-contrast);
-  text-shadow: var(--sp-passive-text-shadow);
+  text-shadow: none;
   border: none !important;
   box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.45),
-    0 2px 4px rgba(0, 0, 0, 0.28);
+    0 4px 10px rgba(0, 0, 0, 0.36),
+    0 1px 3px rgba(0, 0, 0, 0.22),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.16);
   transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 140ms ease,
     filter 140ms ease;
 }
 
-/* MAT upper soft dome (::before) */
+/* MAT mode hides ALL specular white overlays completely for unmistakable separation from Cam */
 .glass-3d-btn::before,
-.glass-3d-btn-active::before,
-.glass-3d-btn-cyan::before,
-.sp-save-disk-btn::before,
-.glass-3d-btn-danger::before,
-.glass-3d-icon-box::before,
-.glass-3d-pill-badge::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 3%;
-  right: 3%;
-  height: 50%;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.54) 0%,
-    rgba(255, 255, 255, 0.16) 56%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* MAT lower soft bulge light refraction (::after) */
 .glass-3d-btn::after,
+.glass-3d-btn-active::before,
 .glass-3d-btn-active::after,
+.glass-3d-btn-cyan::before,
 .glass-3d-btn-cyan::after,
+.sp-save-disk-btn::before,
 .sp-save-disk-btn::after,
+.glass-3d-btn-danger::before,
 .glass-3d-btn-danger::after,
+.glass-3d-icon-box::before,
 .glass-3d-icon-box::after,
-.glass-3d-pill-badge::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    ellipse 74% 26% at 50% 94%,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.11) 48%,
-    rgba(255, 255, 255, 0) 76%
-  );
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Silky-smooth notch-free reflection for ALL circular/round buttons (Play/Pause, skip, gear, etc.) */
-.glass-3d-btn.rounded-full::before,
-.glass-3d-btn-active.rounded-full::before,
-.glass-3d-icon-box.rounded-full::before,
-.glass-3d-pill-badge.rounded-full::before {
-  top: 2px;
-  left: 8%;
-  right: 8%;
-  height: 46%;
-  border-radius: 9999px;
-}
-
-.glass-3d-btn.rounded-full::after,
-.glass-3d-btn-active.rounded-full::after,
-.glass-3d-icon-box.rounded-full::after,
-.glass-3d-pill-badge.rounded-full::after {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 9999px;
-  background: radial-gradient(
-    ellipse 62% 28% at 50% 90%,
-    rgba(255, 255, 255, 0.32) 0%,
-    rgba(255, 255, 255, 0.1) 48%,
-    rgba(255, 255, 255, 0) 78%
-  );
-}
-
-/* Softer top gloss on structural cards & topbars so body text stays crisp */
+.glass-3d-pill-badge::before,
+.glass-3d-pill-badge::after,
 .glass-3d-card::before,
 .glass-3d-topbar::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 2%;
-  right: 2%;
-  height: 40%;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0.05) 55%,
-    rgba(255, 255, 255, 0) 100%
-  );
   pointer-events: none;
   z-index: 1;
+  opacity: 0;
 }
 
-.glass-3d-btn > *,
-.glass-3d-btn-active > *,
+.glass-3d-btn > *:not(.sp-select-overlay):not(.sp-btn-overlay),
+.glass-3d-btn-active > *:not(.sp-btn-overlay),
 .glass-3d-btn-cyan > *,
 .sp-save-disk-btn > *,
 .glass-3d-btn-danger > *,
@@ -333,6 +281,22 @@ select option {
   z-index: 2;
 }
 
+.sp-btn-overlay {
+  position: absolute !important;
+  inset: 0;
+  z-index: 3;
+}
+
+.sp-select-overlay {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  z-index: 10;
+  cursor: pointer;
+}
+
 /* Physical sink on press */
 .glass-3d-btn:active:not(:disabled),
 .sp-save-disk-btn:active:not(:disabled),
@@ -340,33 +304,34 @@ select option {
 .glass-3d-btn-danger:active:not(:disabled) {
   transform: translateY(1.5px) scale(0.975);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.48),
-    inset 0 2px 6px rgba(0, 0, 0, 0.28);
+    0 2px 5px rgba(0, 0, 0, 0.4),
+    inset 0 2px 5px rgba(0, 0, 0, 0.24);
 }
 
-/* Active MAT frameless velvety 3D button (--sp-active) */
+/* Active MAT velvety satin 3D button (--sp-active), ZERO gloss/sheen */
 .glass-3d-btn-active {
   background: linear-gradient(
     180deg,
-    var(--sp-active-bright) 0%,
-    var(--sp-active) 50%,
-    var(--sp-active-dark) 100%
+    var(--sp-active-mat-top) 0%,
+    var(--sp-active) 52%,
+    var(--sp-active-mat-bottom) 100%
   );
   border: none !important;
   color: var(--sp-active-contrast);
-  text-shadow: var(--sp-active-text-shadow);
+  text-shadow: none;
   box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.45),
-    0 2px 4px rgba(0, 0, 0, 0.28),
-    0 0 12px var(--sp-active-glow);
+    0 4px 10px rgba(0, 0, 0, 0.36),
+    0 1px 3px rgba(0, 0, 0, 0.22),
+    0 0 10px var(--sp-active-soft),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.14);
 }
 
 .glass-3d-btn-active:active:not(:disabled) {
   transform: translateY(1.5px) scale(0.975);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.46),
-    0 0 8px var(--sp-active-glow),
-    inset 0 2px 6px rgba(0, 0, 0, 0.26);
+    0 2px 5px rgba(0, 0, 0, 0.38),
+    0 0 6px var(--sp-active-soft),
+    inset 0 2px 5px rgba(0, 0, 0, 0.22);
 }
 
 /* Subtle 300ms silent save flash using live --sp-active glow (zero layout shift) */
@@ -385,12 +350,42 @@ select option {
     var(--sp-surface-bottom) 100%
   );
   color: var(--sp-surface-text);
-  border: 2px solid var(--sp-frame-border);
+  border: 1.5px solid var(--sp-frame-soft-border);
   box-shadow:
-    0 6px 16px rgba(0, 0, 0, 0.38),
-    0 2px 4px rgba(0, 0, 0, 0.25),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.3),
-    inset 0 -3px 7px rgba(0, 0, 0, 0.32);
+    0 5px 14px rgba(0, 0, 0, 0.3),
+    0 2px 4px rgba(0, 0, 0, 0.18);
+}
+
+/* Soft active track card highlight: NO harsh black border, gentle --sp-active tint & glow */
+.sp-track-card {
+  border: 1px solid var(--sp-frame-soft-border);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.24),
+    0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.sp-track-card-active {
+  background:
+    linear-gradient(180deg, var(--sp-active-tint) 0%, var(--sp-active-tint) 100%),
+    linear-gradient(180deg, var(--sp-surface-top) 0%, var(--sp-surface-bottom) 100%);
+  border: 1px solid var(--sp-active-ring) !important;
+  box-shadow:
+    0 5px 15px rgba(0, 0, 0, 0.28),
+    0 0 14px var(--sp-active-soft),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+html[data-dimension="modern"] .sp-track-card {
+  border: 1px solid var(--sp-frame-soft-border);
+  box-shadow: none;
+}
+
+html[data-dimension="modern"] .sp-track-card-active {
+  background:
+    linear-gradient(180deg, var(--sp-active-tint) 0%, var(--sp-active-tint) 100%),
+    var(--sp-surface-top);
+  border: 1px solid var(--sp-active-ring) !important;
+  box-shadow: none;
 }
 
 .glass-3d-topbar {
@@ -402,11 +397,9 @@ select option {
     var(--sp-frame-bottom) 100%
   );
   color: var(--sp-frame-text);
-  border-bottom: 2px solid var(--sp-frame-border);
+  border-bottom: 1.5px solid var(--sp-frame-soft-border);
   box-shadow:
-    0 6px 16px rgba(0, 0, 0, 0.38),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.26),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.34);
+    0 5px 14px rgba(0, 0, 0, 0.34);
 }
 
 .glass-3d-inset {
@@ -541,78 +534,95 @@ select option {
 .glass-3d-pill-badge {
   background: linear-gradient(
     180deg,
-    var(--sp-active-bright) 0%,
+    var(--sp-active-mat-top) 0%,
     var(--sp-active) 54%,
-    var(--sp-active-dark) 100%
+    var(--sp-active-mat-bottom) 100%
   );
   border: none !important;
   color: var(--sp-active-contrast);
-  text-shadow: var(--sp-active-text-shadow);
+  text-shadow: none;
   box-shadow:
-    0 4px 10px rgba(0, 0, 0, 0.42),
-    0 0 8px var(--sp-active-glow);
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    0 0 6px var(--sp-active-soft);
 }
 
 .glass-3d-icon-box {
   border: none !important;
   box-shadow:
-    0 4px 10px rgba(0, 0, 0, 0.42),
-    0 2px 4px rgba(0, 0, 0, 0.28);
+    0 3px 8px rgba(0, 0, 0, 0.32),
+    0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 /* =================================================================
-   CAM MODE (data-dimension="cam"): HIGH-GLOSS OVAL EPOXY-GLASS 3D
-   Matches reference glossy dome ("Yeni Malzeme Kaydı" / "Malzeme Listesi")
-   with crisp subtle inset light rim (ZERO thick plastic border) and
-   silky radial-gradient bottom bulge reflection on circular buttons!
+   CAM MODE (data-dimension="cam"): CONVEX EPOXY-GLASS 3D
+   Driven live by all 6 --sp-glass-* variables from "Işık & Yansıma":
+     - Balanced saturated body (zero dark bottom pinch / inverted trapezoid)
+     - Seam-free edge-to-edge border-radius dome (::before)
+     - Smooth lower inner bulge light refraction (::after)
+     - Thin 1px inset light rim + depth-scaled drop shadow (ZERO thick border)
    ================================================================= */
 
 html[data-dimension="cam"] .glass-3d-btn,
 html[data-dimension="cam"] .sp-save-disk-btn,
 html[data-dimension="cam"] .glass-3d-btn-cyan,
 html[data-dimension="cam"] .glass-3d-btn-danger {
-  background: linear-gradient(
-    180deg,
-    var(--sp-passive-top) 0%,
-    var(--sp-passive) 46%,
-    var(--sp-passive-bottom) 100%
-  );
+  background:
+    radial-gradient(
+      ellipse 92% 76% at 50% 42%,
+      rgba(255, 255, 255, calc(var(--sp-glass-convex, 0.55) * 0.24)) 0%,
+      rgba(255, 255, 255, 0) 62%,
+      rgba(0, 0, 0, calc(var(--sp-glass-convex, 0.55) * 0.16)) 100%
+    ),
+    linear-gradient(
+      180deg,
+      var(--sp-passive-cam-top) 0%,
+      var(--sp-passive) 56%,
+      var(--sp-passive-cam-bottom) 100%
+    );
   border: none !important;
+  text-shadow: var(--sp-passive-text-shadow);
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.5),
-    0 2px 5px rgba(0, 0, 0, 0.34),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.32),
-    inset 0 1px 2px rgba(255, 255, 255, 0.42),
-    inset 0 -3px 7px rgba(0, 0, 0, 0.32);
+    0 calc(2px + var(--sp-glass-depth, 0.6) * 7px) calc(5px + var(--sp-glass-depth, 0.6) * 14px) rgba(0, 0, 0, calc(0.18 + var(--sp-glass-depth, 0.6) * 0.34)),
+    0 calc(1px + var(--sp-glass-depth, 0.6) * 2px) calc(2px + var(--sp-glass-depth, 0.6) * 4px) rgba(0, 0, 0, calc(0.12 + var(--sp-glass-depth, 0.6) * 0.2)),
+    inset 0 0 0 1px rgba(255, 255, 255, var(--sp-glass-edge-opacity, 0.28)),
+    inset 0 1px 2px rgba(255, 255, 255, calc(var(--sp-glass-convex, 0.55) * 0.24)),
+    inset 0 -2px 5px rgba(0, 0, 0, calc(var(--sp-glass-depth, 0.6) * 0.14));
 }
 
 html[data-dimension="cam"] .glass-3d-btn-active,
 html[data-dimension="cam"] .glass-3d-pill-badge {
-  background: linear-gradient(
-    180deg,
-    var(--sp-active-bright) 0%,
-    var(--sp-active) 50%,
-    var(--sp-active-dark) 100%
-  );
+  background:
+    radial-gradient(
+      ellipse 92% 76% at 50% 42%,
+      rgba(255, 255, 255, calc(var(--sp-glass-convex, 0.55) * 0.28)) 0%,
+      rgba(255, 255, 255, 0) 62%,
+      rgba(0, 0, 0, calc(var(--sp-glass-convex, 0.55) * 0.14)) 100%
+    ),
+    linear-gradient(
+      180deg,
+      var(--sp-active-cam-top) 0%,
+      var(--sp-active) 56%,
+      var(--sp-active-cam-bottom) 100%
+    );
   border: none !important;
+  text-shadow: var(--sp-active-text-shadow);
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.48),
-    0 2px 5px rgba(0, 0, 0, 0.32),
-    0 0 14px var(--sp-active-glow),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.38),
-    inset 0 1px 2px rgba(255, 255, 255, 0.52),
-    inset 0 -3px 7px rgba(0, 0, 0, 0.24);
+    0 calc(2px + var(--sp-glass-depth, 0.6) * 7px) calc(5px + var(--sp-glass-depth, 0.6) * 14px) rgba(0, 0, 0, calc(0.16 + var(--sp-glass-depth, 0.6) * 0.32)),
+    0 0 calc(4px + var(--sp-glass-depth, 0.6) * 16px) var(--sp-active-glow),
+    inset 0 0 0 1px rgba(255, 255, 255, var(--sp-glass-edge-opacity, 0.28)),
+    inset 0 1px 2px rgba(255, 255, 255, calc(var(--sp-glass-convex, 0.55) * 0.28)),
+    inset 0 -2px 5px rgba(0, 0, 0, calc(var(--sp-glass-depth, 0.6) * 0.12));
 }
 
 html[data-dimension="cam"] .glass-3d-icon-box {
   border: none !important;
   box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.46),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.32),
-    inset 0 1px 1px rgba(255, 255, 255, 0.44);
+    0 calc(1px + var(--sp-glass-depth, 0.6) * 5px) calc(4px + var(--sp-glass-depth, 0.6) * 10px) rgba(0, 0, 0, calc(0.18 + var(--sp-glass-depth, 0.6) * 0.28)),
+    inset 0 0 0 1px rgba(255, 255, 255, var(--sp-glass-edge-opacity, 0.28)),
+    inset 0 1px 1px rgba(255, 255, 255, calc(var(--sp-glass-convex, 0.55) * 0.22));
 }
 
-/* Pronounced curved bright-white upper glass dome (reference: "Yeni Malzeme Kaydı" / "Malzeme Listesi") */
+/* Seam-free convex upper dome (::before) — zero vertical cut marks on wide Settings row cards! */
 html[data-dimension="cam"] .glass-3d-btn::before,
 html[data-dimension="cam"] .glass-3d-btn-active::before,
 html[data-dimension="cam"] .glass-3d-btn-cyan::before,
@@ -620,20 +630,22 @@ html[data-dimension="cam"] .sp-save-disk-btn::before,
 html[data-dimension="cam"] .glass-3d-btn-danger::before,
 html[data-dimension="cam"] .glass-3d-icon-box::before,
 html[data-dimension="cam"] .glass-3d-pill-badge::before {
-  top: 2px;
-  left: 4%;
-  right: 4%;
-  height: 49%;
-  border-radius: 999px 999px 48% 48% / 78% 78% 36% 36%;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  height: var(--sp-glass-top-height, 48%);
+  border-radius: inherit;
+  opacity: 1;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 255, 255, 0.36) 54%,
-    rgba(255, 255, 255, 0.03) 100%
+    rgba(255, 255, 255, var(--sp-glass-top-opacity, 0.58)) 0%,
+    rgba(255, 255, 255, calc(var(--sp-glass-top-opacity, 0.58) * 0.35)) 55%,
+    rgba(255, 255, 255, 0) 100%
   );
 }
 
-/* Soft curved oval bottom bulge reflection for squircle/capsule CAM buttons */
+/* Soft edge-to-edge lower inner bulge refraction (::after) */
 html[data-dimension="cam"] .glass-3d-btn::after,
 html[data-dimension="cam"] .glass-3d-btn-active::after,
 html[data-dimension="cam"] .glass-3d-btn-cyan::after,
@@ -643,11 +655,28 @@ html[data-dimension="cam"] .glass-3d-icon-box::after,
 html[data-dimension="cam"] .glass-3d-pill-badge::after {
   inset: 0;
   border-radius: inherit;
+  opacity: 1;
   background: radial-gradient(
-    ellipse 76% 24% at 50% 94%,
-    rgba(255, 255, 255, 0.38) 0%,
-    rgba(255, 255, 255, 0.16) 46%,
-    rgba(255, 255, 255, 0) 76%
+    ellipse at 50% 100%,
+    rgba(255, 255, 255, var(--sp-glass-bottom-opacity, 0.24)) 0%,
+    rgba(255, 255, 255, 0) 70%
+  );
+}
+
+/* Subtle seam-free top gloss on structural cards & topbar ONLY in Cam mode */
+html[data-dimension="cam"] .glass-3d-card::before,
+html[data-dimension="cam"] .glass-3d-topbar::before {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  height: 40%;
+  border-radius: inherit;
+  opacity: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, calc(var(--sp-glass-top-opacity, 0.58) * 0.26)) 0%,
+    rgba(255, 255, 255, 0) 100%
   );
 }
 
@@ -656,17 +685,12 @@ html[data-dimension="cam"] .glass-3d-btn.rounded-full::before,
 html[data-dimension="cam"] .glass-3d-btn-active.rounded-full::before,
 html[data-dimension="cam"] .glass-3d-icon-box.rounded-full::before,
 html[data-dimension="cam"] .glass-3d-pill-badge.rounded-full::before {
-  top: 3px;
-  left: 11%;
-  right: 11%;
-  height: 45%;
-  border-radius: 50%;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 255, 255, 0.32) 56%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  height: var(--sp-glass-top-height, 48%);
+  border-radius: inherit;
 }
 
 html[data-dimension="cam"] .glass-3d-btn.rounded-full::after,
@@ -678,10 +702,9 @@ html[data-dimension="cam"] .glass-3d-pill-badge.rounded-full::after {
   height: 100%;
   border-radius: 9999px;
   background: radial-gradient(
-    ellipse 60% 26% at 50% 90%,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.12) 48%,
-    rgba(255, 255, 255, 0) 78%
+    ellipse at 50% 100%,
+    rgba(255, 255, 255, var(--sp-glass-bottom-opacity, 0.24)) 0%,
+    rgba(255, 255, 255, 0) 70%
   );
 }
 
@@ -690,9 +713,9 @@ html[data-dimension="cam"] .sp-save-disk-btn:active:not(:disabled),
 html[data-dimension="cam"] .glass-3d-btn-active:active:not(:disabled) {
   transform: translateY(1.5px) scale(0.972);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.48),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.24),
-    inset 0 3px 8px rgba(0, 0, 0, 0.32);
+    0 2px 6px rgba(0, 0, 0, 0.44),
+    inset 0 0 0 1px rgba(255, 255, 255, calc(var(--sp-glass-edge-opacity, 0.28) * 0.85)),
+    inset 0 3px 8px rgba(0, 0, 0, 0.26);
 }
 
 /* =================================================================

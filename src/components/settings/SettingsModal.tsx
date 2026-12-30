@@ -13,6 +13,7 @@ import { getHighResRgb, rgbToHex } from '../../lib/theme';
 import type {
   CustomTheme,
   DimensionMode,
+  GlassOpticsSettings,
   LockableChannelKey,
   ThemeSettings,
   TubeChannelKey,
@@ -72,6 +73,9 @@ interface Props {
   onCheckUpdate: () => void;
   floatingBarEnabled: boolean;
   onToggleFloatingBar: () => void;
+  glassOptics: GlassOpticsSettings;
+  onChangeGlassOptics: (next: GlassOpticsSettings) => void;
+  onResetGlassOptics: () => void;
 }
 
 const HELP_MAP: Record<Exclude<SettingsViewId, 'appearance'>, { title: string; text: string }> = {
@@ -148,6 +152,9 @@ export default function SettingsModal({
   onCheckUpdate,
   floatingBarEnabled,
   onToggleFloatingBar,
+  glassOptics,
+  onChangeGlassOptics,
+  onResetGlassOptics,
 }: Props) {
   const [view, setView] = useState<SettingsViewId>('menu');
   const [helpOpen, setHelpOpen] = useState(false);
@@ -223,6 +230,9 @@ export default function SettingsModal({
           onSaveCustomTheme={onSaveCustomTheme}
           onApplyCustomTheme={onApplyCustomTheme}
           onDeleteCustomTheme={onDeleteCustomTheme}
+          glassOptics={glassOptics}
+          onChangeGlassOptics={onChangeGlassOptics}
+          onResetGlassOptics={onResetGlassOptics}
         />
       </div>
     );
@@ -320,7 +330,7 @@ export default function SettingsModal({
                   {paletteDots.map((hex, i) => (
                     <span
                       key={i}
-                      className="h-3.5 w-3.5 rounded-full border border-white/75"
+                      className="h-3.5 w-3.5 rounded-full ring-1 ring-white/35"
                       style={{
                         backgroundColor: hex,
                         boxShadow: `0 1px 3px rgba(0,0,0,0.45)`,

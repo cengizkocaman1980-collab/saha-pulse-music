@@ -265,7 +265,7 @@ export default function FloatingControlBar({
         onClick={runAction(onTogglePlay)}
         aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
         title={isPlaying ? 'Duraklat' : 'Oynat'}
-        className={`glass-3d-btn flex h-[34px] w-[36px] flex-shrink-0 items-center justify-center rounded-full ${
+        className={`glass-3d-btn flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full ${
           isPlaying ? 'glass-3d-btn-active' : ''
         }`}
       >
