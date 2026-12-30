@@ -4,7 +4,6 @@ import {
   Info,
   Palette,
   RefreshCw,
-  Save,
   Sliders,
   Timer,
   Type,
@@ -15,7 +14,6 @@ import type {
   CustomTheme,
   DimensionMode,
   LockableChannelKey,
-  SurfaceMode,
   ThemeSettings,
   TubeChannelKey,
   TypographySettings,
@@ -43,7 +41,6 @@ interface Props {
   onChangeChannel: (key: TubeChannelKey, pos: number) => void;
   onToggleSingleChannel: (key: LockableChannelKey) => void;
   onToggleMasterLock: () => void;
-  onSetSurface: (surface: SurfaceMode) => void;
   onSetDimension: (dimension: DimensionMode) => void;
   onChangeMenuBg: (pos: number) => void;
   onStepActiveChannel: (delta: number) => void;
@@ -111,7 +108,6 @@ export default function SettingsModal({
   onChangeChannel,
   onToggleSingleChannel,
   onToggleMasterLock,
-  onSetSurface,
   onSetDimension,
   onChangeMenuBg,
   onStepActiveChannel,
@@ -189,7 +185,6 @@ export default function SettingsModal({
           onChangeChannel={onChangeChannel}
           onToggleSingleChannel={onToggleSingleChannel}
           onToggleMasterLock={onToggleMasterLock}
-          onSetSurface={onSetSurface}
           onSetDimension={onSetDimension}
           onChangeMenuBg={onChangeMenuBg}
           onStepActiveChannel={onStepActiveChannel}
@@ -247,9 +242,9 @@ export default function SettingsModal({
         />
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-3 py-3 sm:px-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">
           {view === 'menu' && (
-            <div className="flex flex-col gap-2.5 pb-20">
+            <div className="flex flex-col gap-2.5 pb-2">
               {/* 1. Genel */}
               <button
                 type="button"
@@ -323,11 +318,11 @@ export default function SettingsModal({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold leading-snug">Yazı Ayarları</span>
-                  <span className="block text-[11px] leading-tight opacity-80">
+                  <span className="block whitespace-nowrap text-[10.5px] leading-tight opacity-85">
                     Kontrast / Boyut / Tip
                   </span>
                 </span>
-                <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none tabular-nums">
+                <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2 py-1 text-[10.5px] font-extrabold leading-none tabular-nums">
                   %{typography.fontScale}
                 </span>
                 <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
@@ -422,7 +417,7 @@ export default function SettingsModal({
           )}
 
           {view === 'general' && (
-            <div className="flex flex-col gap-2.5 pb-20">
+            <div className="flex flex-col gap-2.5 pb-2">
               <div className="glass-3d-card flex items-center justify-between gap-2 rounded-2xl p-4">
                 <p className="text-sm font-bold" style={{ color: 'var(--sp-surface-text)' }}>
                   Uygulama Dili
@@ -457,7 +452,7 @@ export default function SettingsModal({
           )}
 
           {view === 'about' && (
-            <div className="flex flex-col items-center gap-3.5 pb-20 pt-2">
+            <div className="flex flex-col items-center gap-3.5 pb-2 pt-2">
               <SahaPulseLogo variant="lg" />
               <div className="glass-3d-card w-full rounded-3xl p-4 text-center">
                 <p
@@ -537,19 +532,26 @@ export default function SettingsModal({
           )}
         </div>
 
-        {/* Bottom-right icon-only big filled 3D colored disket Save button */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex items-center justify-end gap-2 px-3.5">
+        {/* Dedicated non-overlapping bottom footer bar with prominent centered 💾 emoji Save button */}
+        <div
+          className="flex flex-shrink-0 items-center justify-end border-t px-3.5 py-2.5"
+          style={{ borderTopColor: 'var(--sp-frame-soft-border)' }}
+        >
           <button
             type="button"
             onClick={handleBottomSave}
-            className={`sp-save-disk-btn pointer-events-auto flex items-center justify-center rounded-2xl active:scale-95 ${
+            className={`sp-save-disk-btn flex h-[48px] w-[52px] items-center justify-center rounded-2xl ${
               saveFlash ? 'sp-save-flash' : ''
             }`}
-            style={{ width: '54px', height: '54px' }}
             aria-label="Ayarları kaydet"
             title="Kaydet"
           >
-            <Save size={24} strokeWidth={2.2} />
+            <span
+              aria-hidden="true"
+              className="text-[24px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
+            >
+              💾
+            </span>
           </button>
         </div>
       </div>

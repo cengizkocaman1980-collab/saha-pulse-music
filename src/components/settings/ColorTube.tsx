@@ -130,7 +130,7 @@ export default function ColorTube({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onKeyDown={handleKeyDown}
-        className={`relative flex w-[26px] flex-1 min-h-[195px] items-center justify-center rounded-full outline-none transition-all duration-150 sm:w-[30px] ${
+        className={`relative flex w-[26px] flex-1 min-h-[160px] items-center justify-center rounded-full outline-none transition-all duration-150 sm:w-[30px] ${
           blocked ? 'pointer-events-none cursor-not-allowed' : 'cursor-ns-resize'
         }`}
         style={{
@@ -236,12 +236,12 @@ export default function ColorTube({
         </div>
       </div>
 
-      {/* Crisp label underneath — NO color dot, NO ellipsis */}
+      {/* Crisp label underneath — auto-contrast to live --sp-bg, NO color dot, NO ellipsis */}
       <span
         className="w-full flex-shrink-0 whitespace-nowrap pt-0.5 text-center text-[10px] font-bold leading-tight sm:text-[11px]"
         style={{
-          color: active ? '#4ade80' : '#c5d3e6',
-          textShadow: active ? '0 0 8px rgba(34, 197, 94, 0.65)' : 'none',
+          color: active ? 'var(--sp-unlock-text)' : 'var(--sp-text)',
+          textShadow: active ? 'var(--sp-unlock-glow)' : 'none',
         }}
       >
         {label}

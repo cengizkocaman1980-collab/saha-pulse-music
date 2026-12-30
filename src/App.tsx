@@ -31,7 +31,6 @@ import {
   applyThemeToDocument,
   applyTypographyToDocument,
   createDefaultTheme,
-  deriveUiMode,
   getNextCyclableTheme,
   loadCustomThemes,
   loadThemeSettings,
@@ -45,7 +44,6 @@ import type {
   CustomTheme,
   DimensionMode,
   LockableChannelKey,
-  SurfaceMode,
   ThemeSettings,
   TubeChannelKey,
   TypographySettings,
@@ -156,19 +154,10 @@ export default function App() {
     setThemeSettings((prev) => ({ ...prev, masterLocked: !prev.masterLocked }));
   }, []);
 
-  const setSurface = useCallback((surface: SurfaceMode) => {
-    setThemeSettings((prev) => ({
-      ...prev,
-      surface,
-      uiMode: deriveUiMode(surface, prev.dimension),
-    }));
-  }, []);
-
   const setDimension = useCallback((dimension: DimensionMode) => {
     setThemeSettings((prev) => ({
       ...prev,
       dimension,
-      uiMode: deriveUiMode(prev.surface, dimension),
     }));
   }, []);
 
@@ -218,9 +207,7 @@ export default function App() {
         name: name.trim(),
         channels: { ...themeSettings.channels },
         menuBg: themeSettings.menuBg,
-        surface: themeSettings.surface,
         dimension: themeSettings.dimension,
-        uiMode: deriveUiMode(themeSettings.surface, themeSettings.dimension),
         createdAt: Date.now(),
       };
       setCustomThemes((prev) => {
@@ -238,7 +225,6 @@ export default function App() {
     [
       themeSettings.channels,
       themeSettings.menuBg,
-      themeSettings.surface,
       themeSettings.dimension,
       showThemeToast,
     ]
@@ -246,20 +232,14 @@ export default function App() {
 
   const applyCustomTheme = useCallback(
     (item: CustomTheme) => {
-      setThemeSettings((prev) => {
-        const surface = item.surface ?? prev.surface;
-        const dimension = item.dimension ?? prev.dimension;
-        return {
-          ...prev,
-          activeThemeId: `custom:${item.id}`,
-          activeThemeName: item.name,
-          channels: { ...item.channels },
-          menuBg: item.menuBg,
-          surface,
-          dimension,
-          uiMode: deriveUiMode(surface, dimension),
-        };
-      });
+      setThemeSettings((prev) => ({
+        ...prev,
+        activeThemeId: `custom:${item.id}`,
+        activeThemeName: item.name,
+        channels: { ...item.channels },
+        menuBg: item.menuBg,
+        dimension: item.dimension ?? prev.dimension,
+      }));
       showThemeToast(`Tema: ${item.name}`, false);
     },
     [showThemeToast]
@@ -287,17 +267,13 @@ export default function App() {
     const next = getNextCyclableTheme(themeSettings.activeThemeId, customThemes);
     setThemeSettings((prev) => {
       if (prev.masterLocked) return prev;
-      const surface = next.surface ?? prev.surface;
-      const dimension = next.dimension ?? prev.dimension;
       return {
         ...prev,
         activeThemeId: next.id,
         activeThemeName: next.label,
         channels: { ...next.channels },
         menuBg: next.menuBg,
-        surface,
-        dimension,
-        uiMode: deriveUiMode(surface, dimension),
+        dimension: next.dimension ?? prev.dimension,
       };
     });
     showThemeToast(`Tema: ${next.label}`, false);
@@ -808,7 +784,6 @@ export default function App() {
         onChangeChannel={changeChannel}
         onToggleSingleChannel={toggleSingleChannel}
         onToggleMasterLock={toggleMasterLock}
-        onSetSurface={setSurface}
         onSetDimension={setDimension}
         onChangeMenuBg={changeMenuBg}
         onStepActiveChannel={stepActiveChannel}
