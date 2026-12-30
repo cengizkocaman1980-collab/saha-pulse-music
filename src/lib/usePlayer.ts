@@ -54,6 +54,18 @@ export function usePlayer(onTracksChanged: () => void) {
     return audioRef.current;
   }, []);
 
+  const ensureEq = useCallback(() => {
+    if (!eqRef.current) {
+      eqRef.current = new Equalizer(getAudio());
+      eqRef.current.ensure();
+    }
+    return eqRef.current;
+  }, [getAudio]);
+
+  const getAnalyser = useCallback(() => {
+    return eqRef.current?.getAnalyser() ?? null;
+  }, []);
+
   const playIndex = useCallback(
     async (index: number) => {
       const queue = queueRef.current;
@@ -85,11 +97,12 @@ export function usePlayer(onTracksChanged: () => void) {
 
       audio.volume = mutedRef.current ? 0 : volumeRef.current;
 
+      const eq = ensureEq();
       if (pendingEqRef.current) {
-        eqRef.current?.apply(pendingEqRef.current);
+        eq.apply(pendingEqRef.current);
         pendingEqRef.current = null;
       }
-      eqRef.current?.resume();
+      eq.resume();
 
       const artworkUrl = record.artwork ? URL.createObjectURL(record.artwork) : undefined;
 
@@ -124,7 +137,7 @@ export function usePlayer(onTracksChanged: () => void) {
         setTimeout(() => URL.revokeObjectURL(prev), 60000);
       }
     },
-    [getAudio, onTracksChanged]
+    [ensureEq, getAudio, onTracksChanged]
   );
 
   const playTracks = useCallback(
@@ -144,11 +157,12 @@ export function usePlayer(onTracksChanged: () => void) {
       return;
     }
     if (audio.paused) {
+      ensureEq().resume();
       await audio.play().catch(() => undefined);
     } else {
       audio.pause();
     }
-  }, [getAudio, playIndex]);
+  }, [ensureEq, getAudio, playIndex]);
 
   const next = useCallback(
     (userInitiated = true) => {
@@ -288,15 +302,12 @@ export function usePlayer(onTracksChanged: () => void) {
 
   const applyEq = useCallback(
     (settings: EqSettings) => {
-      if (!eqRef.current) {
-        eqRef.current = new Equalizer(getAudio());
-        eqRef.current.ensure();
-      }
-      eqRef.current.resume();
-      eqRef.current.apply(settings);
+      const eq = ensureEq();
+      eq.resume();
+      eq.apply(settings);
       pendingEqRef.current = settings;
     },
-    [getAudio]
+    [ensureEq]
   );
 
   useEffect(() => {
@@ -379,6 +390,7 @@ export function usePlayer(onTracksChanged: () => void) {
     cycleRepeat,
     toggleShuffle,
     applyEq,
+    getAnalyser,
     sleepRemaining,
     sleepEndOfTrack,
     setSleepTimer,

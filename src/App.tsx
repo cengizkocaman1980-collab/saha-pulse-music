@@ -894,6 +894,7 @@ export default function App() {
             ? uploadedScreenThemes.find((m) => m.id === activeScreenTheme.id) ?? null
             : null
         }
+        getAnalyser={player.getAnalyser}
         isPlaying={player.isPlaying}
         currentTime={player.currentTime}
         duration={player.duration}

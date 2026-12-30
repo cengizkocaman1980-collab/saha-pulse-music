@@ -42,6 +42,7 @@ export function loadEqSettings(): EqSettings {
 export class Equalizer {
   private ctx: AudioContext | null = null;
   private filters: BiquadFilterNode[] = [];
+  private analyser: AnalyserNode | null = null;
   private settings: EqSettings;
 
   constructor(private audio: HTMLAudioElement) {
@@ -69,11 +70,20 @@ export class Equalizer {
         node = filter;
         return filter;
       });
-      node.connect(this.ctx.destination);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 128;
+      this.analyser.smoothingTimeConstant = 0.78;
+      node.connect(this.analyser);
+      this.analyser.connect(this.ctx.destination);
     } catch {
       this.ctx = null;
       this.filters = [];
+      this.analyser = null;
     }
+  }
+
+  getAnalyser(): AnalyserNode | null {
+    return this.analyser;
   }
 
   resume(): void {

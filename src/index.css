@@ -1009,3 +1009,40 @@ html[data-dimension="2d"] .progress-range::-webkit-slider-thumb {
   background: radial-gradient(circle at 50% 35%, rgba(244, 63, 94, 0.34) 0%, transparent 60%);
   animation: sp-velvet-breathe 7.5s ease-in-out infinite;
 }
+
+/* Enlarged Müzik Player Ekranı inner rounded bezel inside the main player card */
+.sp-stage-bezel {
+  border-radius: 17px;
+  border: 2px solid var(--sp-frame-border);
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 6px 16px rgba(0, 0, 0, 0.38);
+  background-clip: padding-box;
+}
+
+html[data-dimension="2d"] .sp-stage-bezel {
+  border-radius: 14px;
+  border: 1px solid var(--sp-frame-soft-border);
+  box-shadow: none;
+}
+
+/* Brief 400ms play/pause tap flash inside Müzik Player Ekranı */
+@keyframes sp-tap-flash-fade {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  28% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.sp-tap-flash {
+  animation: sp-tap-flash-fade 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

@@ -13,7 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Track } from '../lib/db';
 import type {
@@ -22,6 +22,7 @@ import type {
 } from '../lib/screenThemes';
 import type { RepeatMode } from '../lib/usePlayer';
 import { formatTime } from '../lib/format';
+import AudioVisualizer from './AudioVisualizer';
 import ScreenThemeBackdrop from './ScreenThemeBackdrop';
 
 export interface PlayerBarProps {
@@ -30,6 +31,7 @@ export interface PlayerBarProps {
   activeScreenTheme: ScreenThemeSelection;
   activeScreenThemeUrl?: string | null;
   activeScreenThemeMeta?: UploadedScreenThemeMeta | null;
+  getAnalyser: () => AnalyserNode | null;
   onOpenSleepTimer: () => void;
   sleepActive: boolean;
   isPlaying: boolean;
@@ -58,7 +60,7 @@ function FullscreenEnterIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-[18px] w-[18px]"
+      className="h-[17px] w-[17px]"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.4"
@@ -78,7 +80,7 @@ function FullscreenExitIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-[18px] w-[18px]"
+      className="h-[17px] w-[17px]"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.4"
@@ -101,6 +103,7 @@ export default function PlayerBar(props: PlayerBarProps) {
     activeScreenTheme,
     activeScreenThemeUrl,
     activeScreenThemeMeta,
+    getAnalyser,
     isPlaying,
     currentTime,
     duration,
@@ -127,6 +130,14 @@ export default function PlayerBar(props: PlayerBarProps) {
 
   const [stageFullscreen, setStageFullscreen] = useState(false);
   const [fsControlsVisible, setFsControlsVisible] = useState(true);
+  const [tapFlash, setTapFlash] = useState<{ icon: 'play' | 'pause'; key: number } | null>(null);
+  const tapTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tapTimerRef.current != null) window.clearTimeout(tapTimerRef.current);
+    };
+  }, []);
 
   if (!track) return null;
 
@@ -134,11 +145,29 @@ export default function PlayerBar(props: PlayerBarProps) {
   const progress = totalDur > 0 ? Math.min(100, (currentTime / totalDur) * 100) : 0;
   const volPct = (muted ? 0 : volume) * 100;
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
-  const showTubeArtwork = activeScreenTheme.kind === 'tube' && Boolean(artworkUrl);
+
+  // Visual priority:
+  //  1) Selected preset or custom uploaded/downloaded media theme -> clean edge-to-edge
+  //  2) Tube color mode + track has cover art -> clean cover art edge-to-edge
+  //  3) Tube color mode + NO cover art -> live --sp-music-bg + live 60fps AudioVisualizer!
+  const isTubeMode = activeScreenTheme.kind === 'tube';
+  const showTubeArtwork = isTubeMode && Boolean(artworkUrl);
+  const showVisualizer = isTubeMode && !artworkUrl;
 
   const handleClosePlayer = () => {
     setStageFullscreen(false);
     onClose();
+  };
+
+  const handleStageTap = () => {
+    const nextIcon: 'play' | 'pause' = isPlaying ? 'pause' : 'play';
+    onTogglePlay();
+    setTapFlash({ icon: nextIcon, key: Date.now() });
+    if (tapTimerRef.current != null) window.clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = window.setTimeout(() => {
+      setTapFlash(null);
+      tapTimerRef.current = null;
+    }, 400);
   };
 
   return (
@@ -164,7 +193,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 showArtworkWhenTube
                 className="h-full w-full"
               />
-              {!showTubeArtwork && activeScreenTheme.kind === 'tube' && (
+              {!showTubeArtwork && isTubeMode && (
                 <div
                   className="pointer-events-none absolute inset-0 flex items-center justify-center"
                   style={{ color: 'var(--sp-music-fg)' }}
@@ -226,10 +255,11 @@ export default function PlayerBar(props: PlayerBarProps) {
         </div>
       </div>
 
-      {/* Full Screen "Şimdi Çalıyor" Sheet */}
+      {/* Full Screen "Şimdi Çalıyor" Sheet — 4-side outer frame (--sp-frame) + single rounded main card (--sp-bg) */}
       {open && (
         <div className="sp-outer-frame fixed inset-0 z-50 flex flex-col">
-          <header className="glass-3d-topbar flex flex-shrink-0 items-center justify-between px-3.5 py-2">
+          {/* Separate top header bar above the outer frame gap */}
+          <header className="glass-3d-topbar flex flex-shrink-0 items-center justify-between px-3.5 py-2.5">
             <button
               onClick={handleClosePlayer}
               className="glass-3d-btn flex h-10 w-10 items-center justify-center rounded-xl"
@@ -246,207 +276,205 @@ export default function PlayerBar(props: PlayerBarProps) {
             <div className="w-10" />
           </header>
 
-          {/* Enlarged edge-to-edge "Müzik Player Ekranı" flush with top, left, and right outer frame */}
-          <div className="relative min-h-[190px] w-full flex-1 overflow-hidden">
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
-              className="relative block h-full w-full text-left focus:outline-none"
-            >
-              <ScreenThemeBackdrop
-                selection={activeScreenTheme}
-                mediaUrl={activeScreenThemeUrl}
-                mediaMeta={activeScreenThemeMeta}
-                artworkUrl={artworkUrl}
-                isPlaying={isPlaying}
-                showArtworkWhenTube
-                className="h-full w-full"
-              />
+          {/* Visible 4-side outer frame padding (10-12px) around ONE single rounded main player card */}
+          <div className="flex min-h-0 flex-1 flex-col px-[10px] pb-[12px] pt-[10px] sm:px-3.5 sm:pb-3.5 sm:pt-3">
+            <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] p-[9px] sm:p-[10px]">
+              {/* Enlarged "Müzik Player Ekranı" stage box with parallel rounded corners & thin bezel */}
+              <div className="sp-stage-bezel relative mb-3 min-h-[160px] w-full flex-1 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={handleStageTap}
+                  aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
+                  className="relative block h-full w-full text-left focus:outline-none"
+                >
+                  <ScreenThemeBackdrop
+                    selection={activeScreenTheme}
+                    mediaUrl={activeScreenThemeUrl}
+                    mediaMeta={activeScreenThemeMeta}
+                    artworkUrl={artworkUrl}
+                    isPlaying={isPlaying}
+                    showArtworkWhenTube
+                    className="h-full w-full"
+                  />
 
-              {/* Centered balanced Play/Pause indicator over the enlarged stage */}
-              {!showTubeArtwork && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div
-                    className="flex h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-black/22 backdrop-blur-[2px] transition-transform"
-                    style={{ color: activeScreenTheme.kind === 'tube' ? 'var(--sp-music-fg)' : '#f8fafc' }}
+                  {/* Live 60fps Canvas Audio Visualizer ONLY in plain tube color mode without cover art */}
+                  {showVisualizer && !stageFullscreen && (
+                    <div className="pointer-events-none absolute inset-0">
+                      <AudioVisualizer getAnalyser={getAnalyser} isPlaying={isPlaying} />
+                    </div>
+                  )}
+
+                  {/* Ephemeral 400ms tap feedback icon — NEVER permanent */}
+                  {tapFlash && (
+                    <div
+                      key={tapFlash.key}
+                      aria-hidden="true"
+                      className="sp-tap-flash pointer-events-none absolute inset-0 flex items-center justify-center"
+                    >
+                      <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/35 bg-black/38 text-white backdrop-blur-[2px]">
+                        {tapFlash.icon === 'play' ? (
+                          <Play size={30} className="translate-x-0.5 fill-current" />
+                        ) : (
+                          <Pause size={30} className="fill-current" />
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </button>
+
+                {/* Small textless 4-corner fullscreen icon button at bottom-right (10px inset) */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFsControlsVisible(true);
+                    setStageFullscreen(true);
+                  }}
+                  aria-label="Müzik Player Ekranı tam ekran"
+                  title="Tam ekran"
+                  className="absolute bottom-[10px] right-[10px] z-10 flex h-8 w-8 items-center justify-center rounded-xl border border-white/35 bg-black/42 text-white backdrop-blur-sm transition-transform hover:bg-black/60 active:scale-95"
+                >
+                  <FullscreenEnterIcon />
+                </button>
+              </div>
+
+              {/* Lower half inside the SAME rounded main card (--sp-bg) */}
+              <div className="flex flex-shrink-0 flex-col items-center px-2 pb-2 sm:px-4 sm:pb-3">
+                <div className="mb-2.5 flex w-full max-w-md items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h2
+                      className="text-lg font-extrabold leading-tight line-clamp-1 sm:text-xl"
+                      style={{ color: 'var(--sp-text)' }}
+                    >
+                      {track.title}
+                    </h2>
+                    <p
+                      className="mt-0.5 text-xs line-clamp-1 sm:text-sm"
+                      style={{ color: 'var(--sp-text-muted)' }}
+                    >
+                      {track.artist || 'Bilinmeyen Sanatçı'}
+                      {track.album ? ` • ${track.album}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    onClick={onToggleFavorite}
+                    className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl"
+                    aria-label="Favori"
                   >
-                    {isPlaying ? (
-                      <Pause size={44} className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
-                    ) : (
-                      <Play
-                        size={44}
-                        className="translate-x-1 drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]"
-                      />
-                    )}
+                    <Heart
+                      size={20}
+                      className={track.favorite ? 'fill-rose-500 text-rose-500' : ''}
+                    />
+                  </button>
+                </div>
+
+                {/* Progress Rail filled directly by --sp-active */}
+                <div className="w-full max-w-md">
+                  <input
+                    type="range"
+                    min={0}
+                    max={totalDur}
+                    step={0.1}
+                    value={Math.min(currentTime, totalDur)}
+                    onChange={(e) => onSeek(Number(e.target.value))}
+                    className="progress-range w-full"
+                    style={{ '--range-pct': `${progress}%` } as CSSProperties}
+                    aria-label="İlerleme"
+                  />
+                  <div
+                    className="mt-0.5 flex justify-between text-xs font-semibold tabular-nums"
+                    style={{ color: 'var(--sp-text-muted)' }}
+                  >
+                    <span>{formatTime(currentTime)}</span>
+                    <span>{formatTime(totalDur)}</span>
                   </div>
                 </div>
-              )}
-            </button>
 
-            {/* Bottom edge divider shadow connecting into the lower controls panel */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px]"
-              style={{
-                background: 'var(--sp-frame-border)',
-                boxShadow: '0 -6px 18px rgba(0,0,0,0.28)',
-              }}
-            />
+                {/* 5-Button Playback Controls */}
+                <div className="mt-3 flex w-full max-w-md items-center justify-between px-1">
+                  <button
+                    onClick={onToggleShuffle}
+                    className={`glass-3d-btn flex h-11 w-11 items-center justify-center rounded-2xl ${
+                      shuffle ? 'glass-3d-btn-active' : ''
+                    }`}
+                    aria-label="Karıştır"
+                  >
+                    <Shuffle size={18} />
+                  </button>
+                  <button
+                    onClick={onPrev}
+                    className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-full"
+                    aria-label="Önceki"
+                  >
+                    <SkipBack size={22} className="fill-current" />
+                  </button>
+                  <button
+                    onClick={onTogglePlay}
+                    className="glass-3d-btn glass-3d-btn-active flex h-[66px] w-[66px] items-center justify-center rounded-full"
+                    aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
+                  >
+                    {isPlaying ? (
+                      <Pause size={29} className="fill-current" />
+                    ) : (
+                      <Play size={29} className="fill-current translate-x-0.5" />
+                    )}
+                  </button>
+                  <button
+                    onClick={onNext}
+                    className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-full"
+                    aria-label="Sonraki"
+                  >
+                    <SkipForward size={22} className="fill-current" />
+                  </button>
+                  <button
+                    onClick={onCycleRepeat}
+                    className={`glass-3d-btn flex h-11 w-11 items-center justify-center rounded-2xl ${
+                      repeat !== 'off' ? 'glass-3d-btn-active' : ''
+                    }`}
+                    aria-label="Tekrar modu"
+                  >
+                    <RepeatIcon size={18} />
+                  </button>
+                </div>
 
-            {/* Small textless 4-corner fullscreen icon button at bottom-right (10px inset) */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setFsControlsVisible(true);
-                setStageFullscreen(true);
-              }}
-              aria-label="Müzik Player Ekranı tam ekran"
-              title="Tam ekran"
-              className="absolute bottom-[10px] right-[10px] z-10 flex h-9 w-9 items-center justify-center rounded-xl border border-white/30 bg-black/45 text-white backdrop-blur-sm transition-transform hover:bg-black/60 active:scale-95"
-            >
-              <FullscreenEnterIcon />
-            </button>
-          </div>
-
-          {/* Lower Controls Panel filled by --sp-bg (Fon) */}
-          <div
-            className="sp-main-panel flex flex-shrink-0 flex-col items-center rounded-t-none border-x-0 border-b-0 border-t-0 px-4 pb-5 pt-3.5 sm:px-8 sm:pb-6"
-          >
-            <div className="mb-2.5 flex w-full max-w-md items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h2
-                  className="text-lg font-extrabold leading-tight line-clamp-1 sm:text-xl"
-                  style={{ color: 'var(--sp-text)' }}
-                >
-                  {track.title}
-                </h2>
-                <p
-                  className="mt-0.5 text-xs line-clamp-1 sm:text-sm"
-                  style={{ color: 'var(--sp-text-muted)' }}
-                >
-                  {track.artist || 'Bilinmeyen Sanatçı'}
-                  {track.album ? ` • ${track.album}` : ''}
-                </p>
+                {/* Volume + Sleep + EQ Strip */}
+                <div className="sp-inset-surface mt-3.5 flex w-full max-w-md items-center gap-2.5 rounded-2xl px-3 py-2">
+                  <button
+                    onClick={onToggleMute}
+                    className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
+                    aria-label="Sessize al"
+                  >
+                    {muted || volume === 0 ? <VolumeX size={17} /> : <Volume2 size={17} />}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={muted ? 0 : volume}
+                    onChange={(e) => onVolume(Number(e.target.value))}
+                    className="progress-range flex-1"
+                    style={{ '--range-pct': `${volPct}%` } as CSSProperties}
+                    aria-label="Ses seviyesi"
+                  />
+                  <button
+                    onClick={onOpenSleepTimer}
+                    className={`glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl ${
+                      sleepActive ? 'glass-3d-btn-active' : ''
+                    }`}
+                    aria-label="Uyku zamanlayıcısı"
+                  >
+                    <Timer size={17} />
+                  </button>
+                  <button
+                    onClick={onOpenEqualizer}
+                    className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
+                    aria-label="Ekolayzır"
+                  >
+                    <Sliders size={17} />
+                  </button>
+                </div>
               </div>
-              <button
-                onClick={onToggleFavorite}
-                className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl"
-                aria-label="Favori"
-              >
-                <Heart
-                  size={20}
-                  className={track.favorite ? 'fill-rose-500 text-rose-500' : ''}
-                />
-              </button>
-            </div>
-
-            {/* Progress Rail filled directly by --sp-active */}
-            <div className="w-full max-w-md">
-              <input
-                type="range"
-                min={0}
-                max={totalDur}
-                step={0.1}
-                value={Math.min(currentTime, totalDur)}
-                onChange={(e) => onSeek(Number(e.target.value))}
-                className="progress-range w-full"
-                style={{ '--range-pct': `${progress}%` } as CSSProperties}
-                aria-label="İlerleme"
-              />
-              <div
-                className="mt-0.5 flex justify-between text-xs font-semibold tabular-nums"
-                style={{ color: 'var(--sp-text-muted)' }}
-              >
-                <span>{formatTime(currentTime)}</span>
-                <span>{formatTime(totalDur)}</span>
-              </div>
-            </div>
-
-            {/* Playback Controls */}
-            <div className="mt-3.5 flex w-full max-w-md items-center justify-between px-1">
-              <button
-                onClick={onToggleShuffle}
-                className={`glass-3d-btn flex h-11 w-11 items-center justify-center rounded-2xl ${
-                  shuffle ? 'glass-3d-btn-active' : ''
-                }`}
-                aria-label="Karıştır"
-              >
-                <Shuffle size={18} />
-              </button>
-              <button
-                onClick={onPrev}
-                className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-full"
-                aria-label="Önceki"
-              >
-                <SkipBack size={23} className="fill-current" />
-              </button>
-              <button
-                onClick={onTogglePlay}
-                className="glass-3d-btn glass-3d-btn-active flex h-[68px] w-[68px] items-center justify-center rounded-full"
-                aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
-              >
-                {isPlaying ? (
-                  <Pause size={30} className="fill-current" />
-                ) : (
-                  <Play size={30} className="fill-current translate-x-0.5" />
-                )}
-              </button>
-              <button
-                onClick={onNext}
-                className="glass-3d-btn flex h-12 w-12 items-center justify-center rounded-full"
-                aria-label="Sonraki"
-              >
-                <SkipForward size={23} className="fill-current" />
-              </button>
-              <button
-                onClick={onCycleRepeat}
-                className={`glass-3d-btn flex h-11 w-11 items-center justify-center rounded-2xl ${
-                  repeat !== 'off' ? 'glass-3d-btn-active' : ''
-                }`}
-                aria-label="Tekrar modu"
-              >
-                <RepeatIcon size={18} />
-              </button>
-            </div>
-
-            {/* Volume + Sleep + EQ Strip */}
-            <div className="sp-inset-surface mt-4 flex w-full max-w-md items-center gap-2.5 rounded-2xl px-3 py-2">
-              <button
-                onClick={onToggleMute}
-                className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
-                aria-label="Sessize al"
-              >
-                {muted || volume === 0 ? <VolumeX size={17} /> : <Volume2 size={17} />}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={muted ? 0 : volume}
-                onChange={(e) => onVolume(Number(e.target.value))}
-                className="progress-range flex-1"
-                style={{ '--range-pct': `${volPct}%` } as CSSProperties}
-                aria-label="Ses seviyesi"
-              />
-              <button
-                onClick={onOpenSleepTimer}
-                className={`glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl ${
-                  sleepActive ? 'glass-3d-btn-active' : ''
-                }`}
-                aria-label="Uyku zamanlayıcısı"
-              >
-                <Timer size={17} />
-              </button>
-              <button
-                onClick={onOpenEqualizer}
-                className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
-                aria-label="Ekolayzır"
-              >
-                <Sliders size={17} />
-              </button>
             </div>
           </div>
 
@@ -465,6 +493,12 @@ export default function PlayerBar(props: PlayerBarProps) {
                 showArtworkWhenTube
                 className="h-full w-full"
               />
+
+              {showVisualizer && (
+                <div className="pointer-events-none fixed inset-0">
+                  <AudioVisualizer getAnalyser={getAnalyser} isPlaying={isPlaying} />
+                </div>
+              )}
 
               {/* Toggleable semi-transparent mini play/pause overlay */}
               {fsControlsVisible && (
