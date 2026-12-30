@@ -54,6 +54,8 @@ export interface PlayerBarProps {
   open: boolean;
   onClose: () => void;
   onOpenEqualizer: () => void;
+  floatingBarEnabled: boolean;
+  onToggleFloatingBar: () => void;
 }
 
 function FullscreenEnterIcon() {
@@ -126,6 +128,8 @@ export default function PlayerBar(props: PlayerBarProps) {
     onOpenEqualizer,
     onOpenSleepTimer,
     sleepActive,
+    floatingBarEnabled,
+    onToggleFloatingBar,
   } = props;
 
   const [stageFullscreen, setStageFullscreen] = useState(false);
@@ -273,7 +277,40 @@ export default function PlayerBar(props: PlayerBarProps) {
             >
               Şimdi Çalıyor
             </span>
-            <div className="w-10" />
+            <button
+              type="button"
+              onClick={onToggleFloatingBar}
+              aria-pressed={floatingBarEnabled}
+              aria-label={
+                floatingBarEnabled
+                  ? 'Gezinen kontrol çubuğunu kapat'
+                  : 'Gezinen kontrol çubuğunu aç'
+              }
+              title={
+                floatingBarEnabled
+                  ? 'Gezinen çubuk açık (kapatmak için dokun)'
+                  : 'Gezinen çubuk kapalı (açmak için dokun)'
+              }
+              className={`glass-3d-btn flex h-10 w-10 items-center justify-center rounded-xl ${
+                floatingBarEnabled ? 'glass-3d-btn-active' : ''
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-[19px] w-[19px]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="2.5" y="7" width="19" height="10" rx="5" />
+                <circle cx="8" cy="12" r="1.4" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+                <circle cx="16" cy="12" r="1.4" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
           </header>
 
           {/* Visible 4-side outer frame padding (10-12px) around ONE single rounded main player card */}

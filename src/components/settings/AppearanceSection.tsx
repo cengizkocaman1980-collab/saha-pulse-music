@@ -74,14 +74,45 @@ export default function AppearanceSection({
   const menuTrackRef = useRef<HTMLDivElement>(null);
   const menuDraggingRef = useRef(false);
   const saveFlashTimerRef = useRef<number | null>(null);
+  const holdTimeoutRef = useRef<number | null>(null);
+  const holdIntervalRef = useRef<number | null>(null);
+
+  const stopHold = useCallback(() => {
+    if (holdTimeoutRef.current != null) {
+      window.clearTimeout(holdTimeoutRef.current);
+      holdTimeoutRef.current = null;
+    }
+    if (holdIntervalRef.current != null) {
+      window.clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+  }, []);
+
+  const startHold = useCallback(
+    (delta: number) => {
+      stopHold();
+      onStepActiveChannel(delta);
+      holdTimeoutRef.current = window.setTimeout(() => {
+        holdIntervalRef.current = window.setInterval(() => {
+          onStepActiveChannel(delta);
+        }, 55);
+      }, 280);
+    },
+    [onStepActiveChannel, stopHold]
+  );
+
+  const openCustomModal = useCallback(() => {
+    setCustomModalOpen(true);
+  }, []);
 
   useEffect(() => {
     return () => {
+      stopHold();
       if (saveFlashTimerRef.current != null) {
         window.clearTimeout(saveFlashTimerRef.current);
       }
     };
-  }, []);
+  }, [stopHold]);
 
   // Strict single active channel rule across all 7 channels (6 vertical + Müzik Player Ekranı)
   const menuUnlocked =
@@ -168,7 +199,7 @@ export default function AppearanceSection({
           <div className="sp-console-inset flex flex-shrink-0 items-center gap-2.5 rounded-2xl px-2.5 py-2 sm:gap-3 sm:px-3">
             {/* 1. Far Left: Live 3D Logo opens Müzik Player Ekranı Temaları & Renk Paletlerim */}
             <SahaPulseLogo
-              onClick={() => setCustomModalOpen(true)}
+              onClick={openCustomModal}
               ariaLabel="Müzik Player Ekranı Temaları ve Özel Temalar"
               title="Müzik Player Ekranı temaları"
             />
@@ -221,26 +252,33 @@ export default function AppearanceSection({
                       'linear-gradient(180deg, rgba(255,255,255,0.56) 0%, rgba(255,255,255,0) 100%)',
                   }}
                 />
-                {/* Vertical metallic 3D slider thumb with live --sp-music-bg inner color window */}
+                {/* Vertical metallic 3D slider thumb on pure GPU translate3d layer */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 z-10 flex h-8 w-[18px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[5px] border-2 p-[2px]"
+                  className="pointer-events-none absolute inset-0 z-10"
                   style={{
-                    left: `calc(${settings.menuBg * 100}% * 0.9 + 5%)`,
-                    borderColor: menuUnlocked ? '#4ade80' : '#ffffff',
-                    background:
-                      'linear-gradient(180deg, #e2e8f0 0%, #64748b 55%, #1e293b 100%)',
-                    boxShadow: '0 2px 7px rgba(0,0,0,0.88)',
+                    transform: `translate3d(${settings.menuBg * 90 + 5}%, 0, 0)`,
+                    willChange: 'transform',
                   }}
                 >
                   <span
-                    className="h-full w-full rounded-[2.5px]"
+                    className="absolute left-0 top-1/2 flex h-8 w-[18px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[5px] border-2 p-[2px]"
                     style={{
-                      background: 'var(--sp-music-bg)',
-                      boxShadow:
-                        'inset 0 1px 1px rgba(255,255,255,0.4), inset 0 -1px 1px rgba(0,0,0,0.35)',
+                      borderColor: menuUnlocked ? '#4ade80' : '#ffffff',
+                      background:
+                        'linear-gradient(180deg, #e2e8f0 0%, #64748b 55%, #1e293b 100%)',
+                      boxShadow: '0 2px 7px rgba(0,0,0,0.88)',
                     }}
-                  />
+                  >
+                    <span
+                      className="h-full w-full rounded-[2.5px]"
+                      style={{
+                        background: 'var(--sp-music-bg)',
+                        boxShadow:
+                          'inset 0 1px 1px rgba(255,255,255,0.4), inset 0 -1px 1px rgba(0,0,0,0.35)',
+                      }}
+                    />
+                  </span>
                 </span>
               </div>
 
@@ -363,7 +401,7 @@ export default function AppearanceSection({
               })}
             </div>
 
-            {/* 6 Tall Live-Colored Spectrum Tubes */}
+            {/* 6 Tall Live-Colored Spectrum Tubes (stable keys + memoized callback) */}
             <div className="grid min-h-0 flex-1 grid-cols-6 gap-[4px] sm:gap-2">
               {TUBE_CHANNELS.map((channel) => (
                 <ColorTube
@@ -373,7 +411,7 @@ export default function AppearanceSection({
                   position={settings.channels[channel.key]}
                   isUnlocked={settings.unlockedChannel === channel.key}
                   masterLocked={settings.masterLocked}
-                  onChange={(pos) => onChangeChannel(channel.key, pos)}
+                  onChange={onChangeChannel}
                 />
               ))}
             </div>
@@ -413,9 +451,23 @@ export default function AppearanceSection({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onStepActiveChannel(-1 / 160)}
+                onPointerDown={(e) => {
+                  if (!hasUnlockedChannel) return;
+                  e.preventDefault();
+                  startHold(-1 / 160);
+                }}
+                onPointerUp={stopHold}
+                onPointerLeave={stopHold}
+                onPointerCancel={stopHold}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onStepActiveChannel(-1 / 160);
+                  }
+                }}
                 disabled={!hasUnlockedChannel}
-                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] disabled:opacity-45"
+                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] select-none disabled:opacity-45"
+                style={{ touchAction: 'none' }}
                 aria-label="Hassas ayar azalt"
                 title="Hassas ayar (−)"
               >
@@ -423,9 +475,23 @@ export default function AppearanceSection({
               </button>
               <button
                 type="button"
-                onClick={() => onStepActiveChannel(1 / 160)}
+                onPointerDown={(e) => {
+                  if (!hasUnlockedChannel) return;
+                  e.preventDefault();
+                  startHold(1 / 160);
+                }}
+                onPointerUp={stopHold}
+                onPointerLeave={stopHold}
+                onPointerCancel={stopHold}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onStepActiveChannel(1 / 160);
+                  }
+                }}
                 disabled={!hasUnlockedChannel}
-                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] disabled:opacity-45"
+                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] select-none disabled:opacity-45"
+                style={{ touchAction: 'none' }}
                 aria-label="Hassas ayar artır"
                 title="Hassas ayar (+)"
               >

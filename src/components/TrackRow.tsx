@@ -43,11 +43,23 @@ export default function TrackRow({
       >
         <div
           className="glass-3d-icon-box relative h-11 w-11 flex-shrink-0 overflow-hidden rounded-xl"
-          style={{
-            background:
-              'linear-gradient(180deg, var(--sp-music-bg-top), var(--sp-music-bg))',
-            color: 'var(--sp-music-fg)',
-          }}
+          style={
+            active
+              ? {
+                  background:
+                    'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 52%, var(--sp-active-dark) 100%)',
+                  color: 'var(--sp-active-contrast)',
+                  borderColor: 'var(--sp-active-border)',
+                  boxShadow:
+                    '0 4px 10px rgba(0,0,0,0.46), 0 0 10px var(--sp-active-glow), inset 0 1px 1px rgba(255,255,255,0.55)',
+                }
+              : {
+                  background:
+                    'linear-gradient(180deg, var(--sp-passive-top) 0%, var(--sp-passive) 52%, var(--sp-passive-bottom) 100%)',
+                  color: 'var(--sp-passive-contrast)',
+                  borderColor: 'var(--sp-passive-border)',
+                }
+          }
         >
           {artworkUrl ? (
             <img src={artworkUrl} alt="" className="h-full w-full object-cover" />
@@ -57,7 +69,7 @@ export default function TrackRow({
             </div>
           )}
           {active && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/52">
               {playing ? (
                 <div className="flex items-end gap-0.5">
                   <span
@@ -74,7 +86,7 @@ export default function TrackRow({
                   />
                 </div>
               ) : (
-                <Play size={14} className="text-white" />
+                <Play size={14} style={{ color: 'var(--sp-active-bright)' }} />
               )}
             </div>
           )}

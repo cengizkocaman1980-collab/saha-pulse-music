@@ -845,7 +845,7 @@ export function applyThemeToDocument(
 
   root.style.setProperty('--theme-logo-bg-top', rgbToHex(logoBgTopRgb));
   root.style.setProperty('--theme-logo-bg-bottom', rgbToHex(logoBgBottomRgb));
-  root.style.setProperty('--theme-logo-glow', rgba(logoFgRgb, 0.72));
+  root.style.setProperty('--theme-logo-glow', rgba(logoFgRgb, 0.42));
   root.style.setProperty('--theme-logo-bright', rgbToHex(logoFgBrightRgb));
 
   // Single dimension axis: '3d' (Saha Pulse thick glass) | '2d' (Modern flat)

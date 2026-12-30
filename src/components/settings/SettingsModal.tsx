@@ -70,6 +70,8 @@ interface Props {
   checkingUpdate: boolean;
   updateStatusMessage: string | null;
   onCheckUpdate: () => void;
+  floatingBarEnabled: boolean;
+  onToggleFloatingBar: () => void;
 }
 
 const HELP_MAP: Record<Exclude<SettingsViewId, 'appearance'>, { title: string; text: string }> = {
@@ -144,6 +146,8 @@ export default function SettingsModal({
   checkingUpdate,
   updateStatusMessage,
   onCheckUpdate,
+  floatingBarEnabled,
+  onToggleFloatingBar,
 }: Props) {
   const [view, setView] = useState<SettingsViewId>('menu');
   const [helpOpen, setHelpOpen] = useState(false);
@@ -443,6 +447,33 @@ export default function SettingsModal({
 
           {view === 'general' && (
             <div className="flex flex-col gap-2.5 pb-2">
+              <div className="glass-3d-card flex items-center justify-between gap-3 rounded-2xl p-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold" style={{ color: 'var(--sp-surface-text)' }}>
+                    Gezinen Kontrol Çubuğu
+                  </p>
+                  <p className="mt-0.5 text-[11px]" style={{ color: 'var(--sp-surface-muted)' }}>
+                    Ekranda serbestçe taşınan şeffaf çubuk
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleFloatingBar}
+                  aria-pressed={floatingBarEnabled}
+                  aria-label={`Gezinen Kontrol Çubuğu ${floatingBarEnabled ? 'açık' : 'kapalı'}`}
+                  className={`relative box-border flex h-[26px] w-[48px] flex-shrink-0 items-center rounded-full p-[3px] transition-all active:scale-95 ${
+                    floatingBarEnabled ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
+                  }`}
+                >
+                  <span
+                    className="glass-3d-knob h-[18px] w-[18px] rounded-full transition-transform duration-150"
+                    style={{
+                      transform: floatingBarEnabled ? 'translateX(22px)' : 'translateX(0px)',
+                    }}
+                  />
+                </button>
+              </div>
+
               <div className="glass-3d-card flex items-center justify-between gap-2 rounded-2xl p-4">
                 <p className="text-sm font-bold" style={{ color: 'var(--sp-surface-text)' }}>
                   Uygulama Dili

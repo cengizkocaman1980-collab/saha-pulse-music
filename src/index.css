@@ -797,7 +797,7 @@ html[data-dimension="2d"] .progress-range::-webkit-slider-thumb {
   background: var(--sp-active);
 }
 
-/* Exact 56x52px 3D glossy Saha Pulse badge logo */
+/* Exact 56x52px frameless cast-epoxy glossy Saha Pulse Paradise badge logo */
 .saha-logo-badge {
   position: relative;
   display: inline-flex;
@@ -808,13 +808,13 @@ html[data-dimension="2d"] .progress-range::-webkit-slider-thumb {
   height: 52px;
   padding: 0;
   border: 0;
-  border-radius: 13.5px;
+  border-radius: 13px;
   background: transparent;
   overflow: hidden;
   box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.68),
-    0 1px 3px rgba(0, 0, 0, 0.5),
-    0 0 10px var(--theme-logo-glow, rgba(0, 229, 255, 0.42));
+    0 7px 14px rgba(0, 0, 0, 0.56),
+    0 2px 5px rgba(0, 0, 0, 0.42),
+    0 0 12px var(--theme-logo-glow, rgba(0, 229, 255, 0.34));
 }
 
 .saha-logo-badge-lg {
@@ -827,13 +827,13 @@ html[data-dimension="2d"] .progress-range::-webkit-slider-thumb {
   height: 78px;
   padding: 0;
   border: 0;
-  border-radius: 20px;
+  border-radius: 19px;
   background: transparent;
   overflow: hidden;
   box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.72),
-    0 2px 5px rgba(0, 0, 0, 0.54),
-    0 0 16px var(--theme-logo-glow, rgba(0, 229, 255, 0.48));
+    0 10px 22px rgba(0, 0, 0, 0.6),
+    0 3px 7px rgba(0, 0, 0, 0.45),
+    0 0 18px var(--theme-logo-glow, rgba(0, 229, 255, 0.42));
 }
 
 .saha-logo-interactive {
@@ -845,8 +845,62 @@ html[data-dimension="2d"] .progress-range::-webkit-slider-thumb {
 .saha-logo-interactive:active {
   transform: scale(0.94) translateY(1px);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.74),
-    0 0 8px var(--theme-logo-glow, rgba(0, 229, 255, 0.38));
+    0 3px 7px rgba(0, 0, 0, 0.62),
+    0 0 10px var(--theme-logo-glow, rgba(0, 229, 255, 0.36));
+}
+
+/* Ephemeral lightning ECG pulse sweep (hidden at rest, 1.3s left-to-right flash) */
+@keyframes sp-pulse-dash-sweep {
+  0% {
+    stroke-dashoffset: 38;
+  }
+  100% {
+    stroke-dashoffset: -102;
+  }
+}
+
+@keyframes sp-pulse-bolt-alpha {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.sp-pulse-stroke {
+  stroke-dasharray: 38 140;
+  stroke-dashoffset: 38;
+  animation: sp-pulse-dash-sweep 1300ms cubic-bezier(0.32, 0, 0.25, 1) forwards;
+}
+
+.sp-pulse-bolt-group {
+  animation: sp-pulse-bolt-alpha 1300ms ease-out forwards;
+}
+
+/* Draggable semi-transparent frosted floating mini control pill */
+.sp-floating-pill {
+  background: rgba(18, 18, 22, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.48),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.32);
+  transition: opacity 260ms ease, border-color 180ms ease;
+}
+
+html[data-dimension="2d"] .sp-floating-pill {
+  background: rgba(18, 18, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.34);
 }
 
 /* Animations */

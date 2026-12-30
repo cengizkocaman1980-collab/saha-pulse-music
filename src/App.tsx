@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PlayerBar from './components/PlayerBar';
+import FloatingControlBar from './components/FloatingControlBar';
 import EqualizerSheet from './components/EqualizerSheet';
 import SleepTimerSheet from './components/SleepTimerSheet';
 import PlaylistsScreen from './components/PlaylistsScreen';
@@ -29,7 +30,6 @@ import { usePlayer } from './lib/usePlayer';
 import type { EqSettings } from './lib/equalizer';
 import type { SleepTimerMode } from './lib/usePlayer';
 import {
-  applyThemeToDocument,
   applyTypographyToDocument,
   createDefaultTheme,
   getNextCyclableTheme,
@@ -74,6 +74,17 @@ type LibraryView =
   | { kind: 'playlist'; id: string; name: string };
 
 const AUDIO_EXTS = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|weba|webm)$/i;
+const FLOATING_BAR_ENABLED_KEY = 'sp_music_floating_bar_enabled';
+
+function loadFloatingBarEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(FLOATING_BAR_ENABLED_KEY);
+    if (raw === 'false' || raw === '0') return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 export default function App() {
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -101,32 +112,69 @@ export default function App() {
   );
   const [screenThemeUrls, setScreenThemeUrls] = useState<Record<string, string>>({});
   const [typography, setTypography] = useState<TypographySettings>(loadTypographySettings);
+  const [floatingBarEnabled, setFloatingBarEnabled] = useState<boolean>(loadFloatingBarEnabled);
   const [themeToast, setThemeToast] = useState<{ text: string; locked: boolean } | null>(null);
   const [artworkUrls, setArtworkUrls] = useState<Record<string, string>>({});
 
   const autoUpdate = useAutoUpdate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const themeSaveTimerRef = useRef<number | null>(null);
+  const typoSaveTimerRef = useRef<number | null>(null);
+  const latestThemeRef = useRef<ThemeSettings>(themeSettings);
+  const latestTypoRef = useRef<TypographySettings>(typography);
   const tracksRef = useRef<Track[]>([]);
 
   tracksRef.current = tracks;
+  latestThemeRef.current = themeSettings;
+  latestTypoRef.current = typography;
 
   useEffect(() => {
+    const flushPending = () => {
+      if (themeSaveTimerRef.current != null) {
+        window.clearTimeout(themeSaveTimerRef.current);
+        themeSaveTimerRef.current = null;
+        saveThemeSettings(latestThemeRef.current);
+      }
+      if (typoSaveTimerRef.current != null) {
+        window.clearTimeout(typoSaveTimerRef.current);
+        typoSaveTimerRef.current = null;
+        saveTypographySettings(latestTypoRef.current);
+      }
+    };
+    window.addEventListener('beforeunload', flushPending);
     return () => {
+      window.removeEventListener('beforeunload', flushPending);
+      flushPending();
       if (toastTimerRef.current != null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
-  // Live CSS variable application for theme + typography + auto-contrast
+  // Single instant live CSS variable application + debounced (200ms) localStorage persistence
   useEffect(() => {
-    applyThemeToDocument(themeSettings, typography);
-    saveThemeSettings(themeSettings);
+    applyTypographyToDocument(typography, themeSettings);
+    if (themeSaveTimerRef.current != null) window.clearTimeout(themeSaveTimerRef.current);
+    themeSaveTimerRef.current = window.setTimeout(() => {
+      themeSaveTimerRef.current = null;
+      saveThemeSettings(themeSettings);
+    }, 200);
   }, [themeSettings, typography]);
 
   useEffect(() => {
-    applyTypographyToDocument(typography, themeSettings);
-    saveTypographySettings(typography);
-  }, [typography, themeSettings]);
+    if (typoSaveTimerRef.current != null) window.clearTimeout(typoSaveTimerRef.current);
+    typoSaveTimerRef.current = window.setTimeout(() => {
+      typoSaveTimerRef.current = null;
+      saveTypographySettings(typography);
+    }, 200);
+  }, [typography]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FLOATING_BAR_ENABLED_KEY, floatingBarEnabled ? 'true' : 'false');
+    } catch {
+      // ignore storage errors
+    }
+  }, [floatingBarEnabled]);
 
   // Persist active Müzik Player Ekranı theme selection
   useEffect(() => {
@@ -342,16 +390,36 @@ export default function App() {
     });
   }, []);
 
+  const toggleFloatingBar = useCallback(() => {
+    setFloatingBarEnabled((prev) => {
+      const next = !prev;
+      showThemeToast(next ? 'Gezinen çubuk açık' : 'Gezinen çubuk kapalı', !next);
+      return next;
+    });
+  }, [showThemeToast]);
+
   const saveTheme = useCallback(() => {
-    saveThemeSettings(themeSettings);
-  }, [themeSettings]);
+    if (themeSaveTimerRef.current != null) {
+      window.clearTimeout(themeSaveTimerRef.current);
+      themeSaveTimerRef.current = null;
+    }
+    saveThemeSettings(latestThemeRef.current);
+  }, []);
 
   const saveTypographyNow = useCallback(() => {
-    saveTypographySettings(typography);
-  }, [typography]);
+    if (typoSaveTimerRef.current != null) {
+      window.clearTimeout(typoSaveTimerRef.current);
+      typoSaveTimerRef.current = null;
+    }
+    saveTypographySettings(latestTypoRef.current);
+  }, []);
 
   const resetTheme = useCallback(() => {
     const next = createDefaultTheme();
+    if (themeSaveTimerRef.current != null) {
+      window.clearTimeout(themeSaveTimerRef.current);
+      themeSaveTimerRef.current = null;
+    }
     setThemeSettings(next);
     saveThemeSettings(next);
     showThemeToast('Varsayılan Karbon teması yüklendi', false);
@@ -907,6 +975,20 @@ export default function App() {
         onOpenEqualizer={() => setEqOpen(true)}
         onOpenSleepTimer={() => setSleepOpen(true)}
         sleepActive={player.sleepRemaining != null || player.sleepEndOfTrack}
+        floatingBarEnabled={floatingBarEnabled}
+        onToggleFloatingBar={toggleFloatingBar}
+      />
+
+      <FloatingControlBar
+        visible={floatingBarEnabled && !playerOpen}
+        isPlaying={player.isPlaying}
+        muted={player.muted}
+        volume={player.volume}
+        hasTrack={Boolean(currentTrack)}
+        onToggleMute={player.toggleMute}
+        onPrev={player.prev}
+        onTogglePlay={() => void player.togglePlay()}
+        onNext={() => player.next(true)}
       />
 
       <EqualizerSheet
@@ -968,6 +1050,8 @@ export default function App() {
         checkingUpdate={autoUpdate.checking}
         updateStatusMessage={autoUpdate.statusMessage}
         onCheckUpdate={() => void autoUpdate.checkNow()}
+        floatingBarEnabled={floatingBarEnabled}
+        onToggleFloatingBar={toggleFloatingBar}
       />
 
       {/* Short theme switch / Tema Kilidi toast */}

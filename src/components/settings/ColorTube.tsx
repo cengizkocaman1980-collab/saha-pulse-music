@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import {
   COLOR_STEPS,
   TUBE_SPECTRUM_GRADIENT,
@@ -15,10 +15,18 @@ interface Props {
   position: number; // 0 (top) .. 1 (bottom)
   isUnlocked: boolean; // strictly AT MOST 1 channel unlocked across all 7
   masterLocked: boolean;
-  onChange: (nextPos: number) => void;
+  onChange: (key: TubeChannelKey, nextPos: number) => void;
 }
 
-export default function ColorTube({
+/**
+ * Flicker-free GPU-composited vertical color spectrum tube:
+ * - React.memo prevents inactive tubes from re-rendering during rapid +/- taps.
+ * - Zero backdrop-filter on locked overlay (eliminates GPU recomposition flicker).
+ * - Zero transitions on track or thumb (eliminates stutter during rapid step presses).
+ * - Pure translate3d compositor wrapper positions the thumb with zero layout reflow.
+ * - Stable DOM structure between active and locked states (no remounting).
+ */
+function ColorTubeInner({
   channelKey,
   label,
   position,
@@ -41,6 +49,7 @@ export default function ColorTube({
 
   const active = isUnlocked && !masterLocked;
   const blocked = !active;
+  const thumbPct = clampedPos * 90 + 5;
 
   const updateFromClientY = useCallback(
     (clientY: number) => {
@@ -49,9 +58,9 @@ export default function ColorTube({
       const rect = el.getBoundingClientRect();
       if (rect.height <= 0) return;
       const pct = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
-      onChange(quantizePosition(pct));
+      onChange(channelKey, quantizePosition(pct));
     },
-    [blocked, onChange]
+    [blocked, channelKey, onChange]
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -87,22 +96,22 @@ export default function ColorTube({
     const fineStep = 1 / 200;
     if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      onChange(quantizePosition(clampedPos - fineStep));
+      onChange(channelKey, quantizePosition(clampedPos - fineStep));
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault();
-      onChange(quantizePosition(clampedPos + fineStep));
+      onChange(channelKey, quantizePosition(clampedPos + fineStep));
     } else if (e.key === 'Home') {
       e.preventDefault();
-      onChange(0);
+      onChange(channelKey, 0);
     } else if (e.key === 'End') {
       e.preventDefault();
-      onChange(1);
+      onChange(channelKey, 1);
     }
   };
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col items-center gap-1.5 select-none">
-      {/* Tall thin 3D glass vertical high-res spectrum tube */}
+      {/* Tall thin 3D glass vertical high-res spectrum tube (no CSS transitions -> zero flicker) */}
       <div
         ref={trackRef}
         role="slider"
@@ -117,7 +126,7 @@ export default function ColorTube({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onKeyDown={handleKeyDown}
-        className={`relative flex w-[26px] flex-1 min-h-[160px] items-center justify-center rounded-full outline-none transition-all duration-150 sm:w-[30px] ${
+        className={`relative flex w-[26px] flex-1 min-h-[160px] items-center justify-center rounded-full outline-none sm:w-[30px] ${
           blocked ? 'pointer-events-none cursor-not-allowed' : 'cursor-ns-resize'
         }`}
         style={{
@@ -136,15 +145,14 @@ export default function ColorTube({
           className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-full"
           style={{ background: TUBE_SPECTRUM_GRADIENT }}
         >
-          {blocked && (
-            <div
-              className="absolute inset-0 transition-opacity duration-200"
-              style={{
-                backgroundColor: 'rgba(8, 12, 20, 0.56)',
-                backdropFilter: 'saturate(0.45) blur(0.6px)',
-              }}
-            />
-          )}
+          {/* Dimmed veil WITHOUT backdrop-filter so GPU layers never flicker */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundColor: 'rgba(8, 12, 20, 0.56)',
+              opacity: blocked ? 1 : 0,
+            }}
+          />
 
           {/* Cylindrical glass vertical specular sheen */}
           <div
@@ -163,62 +171,69 @@ export default function ColorTube({
           />
         </div>
 
-        {/* 3D Live-Colored Knob Handle (SP neon-green on Active; metallic-rimmed on Locked) */}
+        {/* Pure GPU translate3d full-height layer: P% translates strictly relative to track height */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 transition-[box-shadow,transform] duration-100"
+          className="pointer-events-none absolute inset-0 z-10"
           style={{
-            top: `calc(${clampedPos * 100}% * 0.9 + 5%)`,
+            transform: `translate3d(0, ${thumbPct}%, 0)`,
+            willChange: 'transform',
           }}
         >
-          {active ? (
-            <div
-              className="relative flex h-[24px] w-[42px] items-center justify-center overflow-hidden rounded-full border-2 sm:h-[26px] sm:w-[46px]"
+          {/* Stable DOM thumb (never remounted when active/locked changes) */}
+          <div
+            className={
+              active
+                ? 'absolute left-1/2 top-0 flex h-[24px] w-[42px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-2 sm:h-[26px] sm:w-[46px]'
+                : 'absolute left-1/2 top-0 flex h-[17px] w-[36px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[1.5px] p-[2px] sm:h-[19px] sm:w-[40px]'
+            }
+            style={
+              active
+                ? {
+                    backgroundColor: previewHex,
+                    borderColor: '#4ade80',
+                    boxShadow:
+                      '0 0 14px rgba(34, 197, 94, 0.92), 0 4px 10px rgba(0,0,0,0.8), inset 0 1.5px 1px rgba(255,255,255,0.68), inset 0 -2px 4px rgba(0,0,0,0.35)',
+                  }
+                : {
+                    background:
+                      'linear-gradient(180deg, #e2e8f0 0%, #64748b 55%, #1e293b 100%)',
+                    borderColor: 'rgba(255, 255, 255, 0.92)',
+                    boxShadow:
+                      '0 3px 7px rgba(0,0,0,0.82), inset 0 1px 1px rgba(255,255,255,0.88)',
+                  }
+            }
+          >
+            <span
+              className={
+                active
+                  ? 'pointer-events-none absolute inset-x-[4%] top-[1.5px] h-[46%] rounded-full'
+                  : 'h-full w-full rounded-full'
+              }
+              style={
+                active
+                  ? {
+                      background:
+                        'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0) 100%)',
+                    }
+                  : {
+                      backgroundColor: previewHex,
+                      boxShadow:
+                        'inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 2px rgba(0,0,0,0.35)',
+                    }
+              }
+            />
+            <span
+              className="relative z-10 text-[9.5px] font-black tracking-wider sm:text-[10.5px]"
               style={{
-                backgroundColor: previewHex,
-                borderColor: '#4ade80',
-                boxShadow:
-                  '0 0 14px rgba(34, 197, 94, 0.92), 0 4px 10px rgba(0,0,0,0.8), inset 0 1.5px 1px rgba(255,255,255,0.68), inset 0 -2px 4px rgba(0,0,0,0.35)',
+                color: spTextColor,
+                textShadow: spTextShadow,
+                display: active ? 'inline' : 'none',
               }}
             >
-              <span
-                className="pointer-events-none absolute inset-x-[4%] top-[1.5px] h-[46%] rounded-full"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0) 100%)',
-                }}
-              />
-              <span
-                className="relative z-10 text-[9.5px] font-black tracking-wider sm:text-[10.5px]"
-                style={{
-                  color: spTextColor,
-                  textShadow: spTextShadow,
-                }}
-              >
-                SP
-              </span>
-            </div>
-          ) : (
-            <div
-              className="relative flex h-[17px] w-[36px] items-center justify-center overflow-hidden rounded-full border-[1.5px] p-[2px] sm:h-[19px] sm:w-[40px]"
-              style={{
-                background:
-                  'linear-gradient(180deg, #e2e8f0 0%, #64748b 55%, #1e293b 100%)',
-                borderColor: 'rgba(255, 255, 255, 0.92)',
-                boxShadow:
-                  '0 3px 7px rgba(0,0,0,0.82), inset 0 1px 1px rgba(255,255,255,0.88)',
-              }}
-            >
-              <span
-                className="h-full w-full rounded-full"
-                style={{
-                  backgroundColor: previewHex,
-                  boxShadow:
-                    'inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 2px rgba(0,0,0,0.35)',
-                }}
-              />
-            </div>
-          )}
+              SP
+            </span>
+          </div>
         </div>
       </div>
 
@@ -235,3 +250,6 @@ export default function ColorTube({
     </div>
   );
 }
+
+const ColorTube = memo(ColorTubeInner);
+export default ColorTube;

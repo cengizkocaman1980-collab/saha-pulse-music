@@ -122,11 +122,21 @@ export default function PlaylistsScreen({
                     >
                       <div
                         className="glass-3d-icon-box flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl"
-                        style={{
-                          background:
-                            'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 55%, var(--sp-active-dark) 100%)',
-                          color: 'var(--sp-active-contrast)',
-                        }}
+                        style={
+                          currentPlaylistId === pl.id
+                            ? {
+                                background:
+                                  'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 55%, var(--sp-active-dark) 100%)',
+                                color: 'var(--sp-active-contrast)',
+                                borderColor: 'var(--sp-active-border)',
+                              }
+                            : {
+                                background:
+                                  'linear-gradient(180deg, var(--sp-passive-top) 0%, var(--sp-passive) 52%, var(--sp-passive-bottom) 100%)',
+                                color: 'var(--sp-passive-contrast)',
+                                borderColor: 'var(--sp-passive-border)',
+                              }
+                        }
                       >
                         <Music size={20} />
                       </div>

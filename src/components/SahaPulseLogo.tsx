@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 interface Props {
   variant?: 'badge' | 'lg';
@@ -9,24 +9,33 @@ interface Props {
   title?: string;
 }
 
+const PULSE_PATH =
+  'M 2 31 L 34 31 L 41 18 L 49 47 L 57.5 11 L 65 40 L 71.5 31 L 110 31';
+
+const AUTO_PULSE_INTERVAL_MS = 6500;
+const PULSE_DURATION_MS = 1300;
+
 /**
- * Pure inline SVG + CSS 3D glossy square badge matching Saha Pulse exact proportions:
- * 56px x 52px (viewBox 112 x 104, exact 56:52 ratio), border-radius 13.5px.
- * Vertical stack:
- *  1) Large bold "SP" monogram with horizontal ECG/pulse zigzag line
- *  2) Small centered "Paradise" subtitle
- *  3) Bold uppercase "SAHA PULSE" title
- *  4) Small centered "Music Player" subtitle
- * Live-bound to --logo-bg (Logo F.), --logo-fg (Logo R.), and contrast-safe --logo-sub.
+ * Pure inline SVG + CSS frameless epoxy / thick cast-glass "Saha Pulse Paradise" logo.
+ * - Zero outer frame/chrome border; zero box/line around "Paradise".
+ * - Soft rounded square (56×52px / 84×78px, viewBox 112×104) with deep cast-glass shading.
+ * - Top curved glossy glass dome reflection over "SP".
+ * - Bottom horizontal elliptical pure-light refraction bulge under "Paradise" (no stroke/border).
+ * - Hierarchy top-to-bottom: SP -> Music Player -> SAHA PULSE -> Paradise.
+ * - Live-bound to --logo-bg (Logo F.) and --logo-fg (Logo R.).
+ * - Lightning ECG pulse line hidden at rest (opacity: 0); sweeps left-to-right in 1.3s
+ *   using pure SVG stroke-dashoffset every 6.5s automatically AND immediately on every tap.
  */
-function SahaPulseBadgeSvg() {
+function SahaPulseBadgeSvg({ pulseKey }: { pulseKey: number }) {
   const uid = useId().replace(/:/g, '');
-  const bgId = `sp-bg-${uid}`;
-  const frameId = `sp-frame-${uid}`;
-  const domeId = `sp-dome-${uid}`;
-  const clipId = `sp-clip-${uid}`;
-  const fgGradId = `sp-fg-${uid}`;
-  const glowId = `sp-glow-${uid}`;
+  const bgGradId = `sp-epoxy-bg-${uid}`;
+  const bgDepthId = `sp-epoxy-depth-${uid}`;
+  const topDomeId = `sp-epoxy-top-${uid}`;
+  const bottomBulgeId = `sp-epoxy-bot-${uid}`;
+  const fgGradId = `sp-epoxy-fg-${uid}`;
+  const saGradId = `sp-epoxy-saha-${uid}`;
+  const glowId = `sp-epoxy-glow-${uid}`;
+  const clipId = `sp-epoxy-clip-${uid}`;
 
   return (
     <svg
@@ -35,230 +44,257 @@ function SahaPulseBadgeSvg() {
       aria-hidden="true"
     >
       <defs>
-        {/* Outer thin metallic 3D chrome bevel */}
-        <linearGradient id={frameId} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
-          <stop offset="28%" stopColor="#94a8be" />
-          <stop offset="56%" stopColor="#263242" />
-          <stop offset="82%" stopColor="#7288a1" />
-          <stop offset="100%" stopColor="#e2ecf7" />
+        {/* Deep cast-epoxy base gradient driven live by --logo-bg */}
+        <linearGradient id={bgGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="var(--logo-bg-top, var(--logo-bg, #1b4f8c))" />
+          <stop offset="52%" stopColor="var(--logo-bg, #133863)" />
+          <stop offset="100%" stopColor="var(--logo-bg-bottom, #071628)" />
         </linearGradient>
 
-        {/* Background fill driven live by --logo-bg (light or dark preserved) */}
-        <radialGradient id={bgId} cx="50%" cy="22%" r="86%">
-          <stop offset="0%" stopColor="var(--logo-bg-top, var(--logo-bg, #1b4f8c))" />
-          <stop offset="62%" stopColor="var(--logo-bg, #133863)" />
-          <stop offset="100%" stopColor="var(--logo-bg-bottom, #071628)" />
+        {/* Subtle inner epoxy radial depth sheen */}
+        <radialGradient id={bgDepthId} cx="50%" cy="32%" r="74%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.2)" />
+          <stop offset="58%" stopColor="rgba(255,255,255,0.02)" />
+          <stop offset="100%" stopColor="rgba(0,0,0,0.34)" />
         </radialGradient>
 
-        {/* Glossy upper curved dome glass reflection */}
-        <linearGradient id={domeId} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.68)" />
-          <stop offset="55%" stopColor="rgba(255,255,255,0.18)" />
+        {/* Glossy upper curved oval dome glass reflection over SP */}
+        <linearGradient id={topDomeId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.72)" />
+          <stop offset="48%" stopColor="rgba(255,255,255,0.22)" />
           <stop offset="100%" stopColor="rgba(255,255,255,0)" />
         </linearGradient>
 
-        {/* Foreground metallic gradient driven live by --logo-fg */}
+        {/* Bottom glass-bulge pure light refraction (NO border/stroke) */}
+        <radialGradient id={bottomBulgeId} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.62)" />
+          <stop offset="45%" stopColor="rgba(255,255,255,0.24)" />
+          <stop offset="80%" stopColor="rgba(255,255,255,0.05)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+        </radialGradient>
+
+        {/* Live metallic foreground gradient driven by --logo-fg */}
         <linearGradient id={fgGradId} x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stopColor="var(--logo-fg-bright, #b7f5ff)" />
-          <stop offset="48%" stopColor="var(--logo-fg, #00e5ff)" />
+          <stop offset="50%" stopColor="var(--logo-fg, #00e5ff)" />
           <stop offset="100%" stopColor="var(--logo-fg-deep, #0097b2)" />
         </linearGradient>
 
-        <filter id={glowId} x="-30%" y="-40%" width="160%" height="180%">
-          <feGaussianBlur stdDeviation="1.6" result="blur" />
+        {/* Evenly lit vertical gradient for SAHA PULSE (zero left darkening) */}
+        <linearGradient id={saGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="var(--logo-fg-bright, #c2f7ff)" />
+          <stop offset="55%" stopColor="var(--logo-fg, #00e5ff)" />
+          <stop offset="100%" stopColor="var(--logo-fg-bright, #9ef0ff)" />
+        </linearGradient>
+
+        <filter id={glowId} x="-30%" y="-60%" width="160%" height="220%">
+          <feGaussianBlur stdDeviation="2" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
 
+        {/* Pure frameless rounded-square epoxy body clip */}
         <clipPath id={clipId}>
-          <rect x="4.5" y="4.5" width="103" height="95" rx="22" />
+          <rect x="0" y="0" width="112" height="104" rx="25" ry="25" />
         </clipPath>
       </defs>
 
-      {/* Outer metallic chrome frame */}
-      <rect x="0.5" y="0.5" width="111" height="103" rx="26" fill={`url(#${frameId})`} />
-      <rect x="3.2" y="3.2" width="105.6" height="97.6" rx="23.5" fill="rgba(5,9,15,0.86)" />
-
-      {/* Clipped inner 3D glossy badge face */}
       <g clipPath={`url(#${clipId})`}>
-        {/* Live --logo-bg face */}
-        <rect x="4.5" y="4.5" width="103" height="95" rx="22" fill={`url(#${bgId})`} />
+        {/* Solid frameless epoxy resin body */}
+        <rect x="0" y="0" width="112" height="104" rx="25" fill={`url(#${bgGradId})`} />
+        <rect x="0" y="0" width="112" height="104" rx="25" fill={`url(#${bgDepthId})`} />
 
-        {/* Subtle center aura behind SP */}
+        {/* Subtle luminous aura embedded beneath SP */}
         <ellipse
           cx="56"
-          cy="34"
+          cy="31"
           rx="42"
-          ry="22"
+          ry="21"
           fill="var(--logo-fg, #00e5ff)"
           opacity="0.16"
         />
 
-        {/* Upper arched glossy dome reflection */}
-        <path
-          d="M 4 4 H 108 V 38 Q 56 58 4 38 Z"
-          fill={`url(#${domeId})`}
-        />
+        {/* Embedded Typography — sits INSIDE the thick cast glass */}
 
-        {/* 1) Large bold sharp SP monogram (shadow + live --logo-fg fill) */}
+        {/* 1) SP — Large bold top monogram */}
         <text
           x="56"
-          y="50.5"
+          y="46.5"
           textAnchor="middle"
           fontFamily="'Barlow Condensed', 'Arial Narrow', Impact, system-ui, sans-serif"
           fontWeight="900"
-          fontSize="50"
-          letterSpacing="2.5"
-          fill="var(--logo-fg-shadow, rgba(0,0,0,0.58))"
+          fontSize="49"
+          letterSpacing="2.4"
+          fill="var(--logo-fg-shadow, rgba(0,0,0,0.52))"
           transform="translate(0, 1.8)"
         >
           SP
         </text>
         <text
           x="56"
-          y="50.5"
+          y="46.5"
           textAnchor="middle"
           fontFamily="'Barlow Condensed', 'Arial Narrow', Impact, system-ui, sans-serif"
           fontWeight="900"
-          fontSize="50"
-          letterSpacing="2.5"
+          fontSize="49"
+          letterSpacing="2.4"
           fill={`url(#${fgGradId})`}
-          stroke="var(--logo-fg-stroke, rgba(0,0,0,0.35))"
-          strokeWidth="0.9"
+          stroke="var(--logo-fg-stroke, rgba(0,0,0,0.28))"
+          strokeWidth="0.7"
           paintOrder="stroke fill"
         >
           SP
         </text>
 
-        {/* Horizontal continuous ECG / pulse zigzag cutting sharply across SP */}
-        <g filter={`url(#${glowId})`}>
-          <path
-            d="M 4 33.5 L 38 33.5 L 44.5 22 L 52 49 L 59.5 15.5 L 66 41.5 L 71.5 33.5 L 108 33.5"
-            fill="none"
-            stroke="var(--logo-fg, #00e5ff)"
-            strokeWidth="3.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 4 33.5 L 38 33.5 L 44.5 22 L 52 49 L 59.5 15.5 L 66 41.5 L 71.5 33.5 L 108 33.5"
-            fill="none"
-            stroke="rgba(255,255,255,0.92)"
-            strokeWidth="1.45"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </g>
+        {/* Ephemeral lightning ECG pulse cutting across SP (hidden at rest, sweeps L->R on trigger) */}
+        {pulseKey > 0 && (
+          <g key={pulseKey} filter={`url(#${glowId})`} className="sp-pulse-bolt-group">
+            <path
+              d={PULSE_PATH}
+              pathLength={100}
+              fill="none"
+              stroke="var(--logo-fg, #00e5ff)"
+              strokeWidth="4.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="sp-pulse-stroke"
+            />
+            <path
+              d={PULSE_PATH}
+              pathLength={100}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="sp-pulse-stroke"
+            />
+          </g>
+        )}
 
-        {/* 2) Small centered "Paradise" subtitle between SP and SAHA PULSE */}
+        {/* 2) Music Player — clean centered directly under SP */}
         <text
           x="56"
-          y="63.5"
+          y="60.5"
           textAnchor="middle"
-          fontFamily="Georgia, 'Times New Roman', serif"
-          fontStyle="italic"
+          fontFamily="system-ui, -apple-system, 'Segoe UI', sans-serif"
           fontWeight="700"
-          fontSize="10.2"
-          letterSpacing="0.6"
-          fill="var(--logo-fg-shadow, rgba(0,0,0,0.52))"
-          transform="translate(0, 0.8)"
+          fontSize="9.8"
+          letterSpacing="0.55"
+          fill="var(--logo-fg-shadow, rgba(0,0,0,0.48))"
+          transform="translate(0, 0.9)"
         >
-          Paradise
+          Music Player
         </text>
         <text
           x="56"
-          y="63.5"
+          y="60.5"
           textAnchor="middle"
-          fontFamily="Georgia, 'Times New Roman', serif"
-          fontStyle="italic"
+          fontFamily="system-ui, -apple-system, 'Segoe UI', sans-serif"
           fontWeight="700"
-          fontSize="10.2"
-          letterSpacing="0.6"
-          fill="var(--logo-sub, #fbbf24)"
+          fontSize="9.8"
+          letterSpacing="0.55"
+          fill="var(--logo-fg-bright, #e6fbff)"
         >
-          Paradise
+          Music Player
         </text>
 
-        {/* 3) Bold uppercase "SAHA PULSE" main title */}
+        {/* 3) SAHA PULSE — balanced uniform brightness across every single letter */}
         <text
           x="56"
-          y="78.8"
+          y="76.5"
           textAnchor="middle"
           fontFamily="system-ui, -apple-system, 'Segoe UI', sans-serif"
           fontWeight="900"
           fontSize="13.8"
           letterSpacing="0.7"
-          fill="var(--logo-fg-shadow, rgba(0,0,0,0.65))"
+          fill="var(--logo-fg-shadow, rgba(0,0,0,0.52))"
           transform="translate(0, 1.1)"
         >
           SAHA PULSE
         </text>
         <text
           x="56"
-          y="78.8"
+          y="76.5"
           textAnchor="middle"
           fontFamily="system-ui, -apple-system, 'Segoe UI', sans-serif"
           fontWeight="900"
           fontSize="13.8"
           letterSpacing="0.7"
-          fill={`url(#${fgGradId})`}
-          stroke="var(--logo-fg-stroke, rgba(0,0,0,0.32))"
-          strokeWidth="0.65"
-          paintOrder="stroke fill"
+          fill={`url(#${saGradId})`}
         >
           SAHA PULSE
         </text>
 
-        {/* 4) Small centered "Music Player" subtitle at bottom */}
-        <rect
-          x="17"
-          y="83.5"
-          width="78"
-          height="12.5"
-          rx="6.25"
-          fill="var(--logo-sub-bg, rgba(4, 8, 16, 0.62))"
-          stroke="var(--logo-sub-border, rgba(251, 191, 36, 0.45))"
-          strokeWidth="0.8"
+        {/* Bottom glass-bulge soft elliptical pure-light refraction behind/below Paradise (NO border/stroke) */}
+        <ellipse
+          cx="56"
+          cy="93.5"
+          rx="42"
+          ry="8.8"
+          fill={`url(#${bottomBulgeId})`}
         />
+
+        {/* 4) Paradise — frameless bottom title resting over the lower glass light refraction */}
         <text
           x="56"
-          y="92.8"
+          y="91.5"
           textAnchor="middle"
-          fontFamily="system-ui, -apple-system, 'Segoe UI', sans-serif"
-          fontWeight="800"
-          fontSize="9"
-          letterSpacing="0.35"
+          fontFamily="Georgia, 'Times New Roman', serif"
+          fontStyle="italic"
+          fontWeight="700"
+          fontSize="12"
+          letterSpacing="0.55"
+          fill="var(--logo-fg-shadow, rgba(0,0,0,0.45))"
+          transform="translate(0, 0.85)"
+        >
+          Paradise
+        </text>
+        <text
+          x="56"
+          y="91.5"
+          textAnchor="middle"
+          fontFamily="Georgia, 'Times New Roman', serif"
+          fontStyle="italic"
+          fontWeight="700"
+          fontSize="12"
+          letterSpacing="0.55"
           fill="var(--logo-sub, #fbbf24)"
         >
-          Music Player
+          Paradise
         </text>
 
-        {/* Bottom 3D depth rim shadow + crisp inner glass edge */}
-        <rect
-          x="5.2"
-          y="5.2"
-          width="101.6"
-          height="93.6"
-          rx="21"
-          fill="none"
-          stroke="rgba(255,255,255,0.42)"
-          strokeWidth="1.2"
+        {/* Thick epoxy top curved glass dome light reflection (OVER text so lettering looks cast inside glass) */}
+        <ellipse
+          cx="56"
+          cy="14"
+          rx="58"
+          ry="28"
+          fill={`url(#${topDomeId})`}
         />
-        <path
-          d="M 8 92 Q 56 101 104 92"
-          fill="none"
-          stroke="rgba(0,0,0,0.38)"
-          strokeWidth="3"
+        <ellipse
+          cx="56"
+          cy="9.5"
+          rx="40"
+          ry="10"
+          fill="rgba(255,255,255,0.28)"
+        />
+        {/* Extra soft inner glass caustic shimmer along the bottom bulge (borderless) */}
+        <ellipse
+          cx="56"
+          cy="98.5"
+          rx="32"
+          ry="4.2"
+          fill="rgba(255,255,255,0.34)"
         />
       </g>
     </svg>
   );
 }
 
-export default function SahaPulseLogo({
+function SahaPulseLogoInner({
   variant = 'badge',
   className = '',
   onClick,
@@ -268,18 +304,42 @@ export default function SahaPulseLogo({
 }: Props) {
   const isLarge = variant === 'lg';
   const sizeClass = isLarge ? 'saha-logo-badge-lg' : 'saha-logo-badge';
+  const [pulseKey, setPulseKey] = useState(0);
+  const clearTimerRef = useRef<number | null>(null);
+
+  const triggerPulse = useCallback(() => {
+    setPulseKey((k) => k + 1);
+    if (clearTimerRef.current != null) window.clearTimeout(clearTimerRef.current);
+    clearTimerRef.current = window.setTimeout(() => {
+      setPulseKey(0);
+      clearTimerRef.current = null;
+    }, PULSE_DURATION_MS + 120);
+  }, []);
+
+  useEffect(() => {
+    const interval = window.setInterval(triggerPulse, AUTO_PULSE_INTERVAL_MS);
+    return () => {
+      window.clearInterval(interval);
+      if (clearTimerRef.current != null) window.clearTimeout(clearTimerRef.current);
+    };
+  }, [triggerPulse]);
+
+  const handleClick = () => {
+    triggerPulse();
+    onClick?.();
+  };
 
   if (onClick) {
     return (
       <button
         type="button"
-        onClick={onClick}
+        onClick={handleClick}
         aria-label={ariaLabel}
         aria-expanded={ariaExpanded}
         title={title}
         className={`${sizeClass} saha-logo-interactive ${className}`}
       >
-        <SahaPulseBadgeSvg />
+        <SahaPulseBadgeSvg pulseKey={pulseKey} />
       </button>
     );
   }
@@ -287,11 +347,15 @@ export default function SahaPulseLogo({
   return (
     <div
       className={`${sizeClass} ${className}`}
+      onClick={triggerPulse}
       role="img"
       aria-label={ariaLabel}
       title={title}
     >
-      <SahaPulseBadgeSvg />
+      <SahaPulseBadgeSvg pulseKey={pulseKey} />
     </div>
   );
 }
+
+const SahaPulseLogo = memo(SahaPulseLogoInner);
+export default SahaPulseLogo;
