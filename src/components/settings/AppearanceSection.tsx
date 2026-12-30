@@ -4,9 +4,7 @@ import {
   COLOR_STEPS,
   MENU_FONU_GRADIENT,
   TUBE_CHANNELS,
-  getMenuRawRgb,
   quantizePosition,
-  rgbToHex,
 } from '../../lib/theme';
 import type {
   CustomTheme,
@@ -15,6 +13,10 @@ import type {
   ThemeSettings,
   TubeChannelKey,
 } from '../../lib/theme';
+import type {
+  ScreenThemeSelection,
+  UploadedScreenThemeMeta,
+} from '../../lib/screenThemes';
 import SahaPulseLogo from '../SahaPulseLogo';
 import { spConfirm } from '../ui/SpDialog';
 import ColorTube from './ColorTube';
@@ -23,6 +25,13 @@ import CustomThemesModal from './CustomThemesModal';
 interface Props {
   settings: ThemeSettings;
   customThemes: CustomTheme[];
+  activeScreenTheme: ScreenThemeSelection;
+  uploadedScreenThemes: UploadedScreenThemeMeta[];
+  screenThemeUrls: Record<string, string>;
+  onSelectScreenTheme: (sel: ScreenThemeSelection) => void;
+  onImportScreenThemeFile: (file: File) => Promise<void>;
+  onDownloadScreenThemeUrl: (url: string) => Promise<void>;
+  onDeleteScreenTheme: (id: string) => Promise<void>;
   onChangeChannel: (key: TubeChannelKey, pos: number) => void;
   onToggleSingleChannel: (key: LockableChannelKey) => void;
   onToggleMasterLock: () => void;
@@ -40,6 +49,13 @@ interface Props {
 export default function AppearanceSection({
   settings,
   customThemes,
+  activeScreenTheme,
+  uploadedScreenThemes,
+  screenThemeUrls,
+  onSelectScreenTheme,
+  onImportScreenThemeFile,
+  onDownloadScreenThemeUrl,
+  onDeleteScreenTheme,
   onChangeChannel,
   onToggleSingleChannel,
   onToggleMasterLock,
@@ -67,11 +83,10 @@ export default function AppearanceSection({
     };
   }, []);
 
-  // Strict single active channel rule across all 7 channels (6 vertical + M.Fonu)
+  // Strict single active channel rule across all 7 channels (6 vertical + Müzik Player Ekranı)
   const menuUnlocked =
     !settings.masterLocked && settings.unlockedChannel === 'menuBg';
   const menuBlocked = !menuUnlocked;
-  const menuPreviewHex = rgbToHex(getMenuRawRgb(settings.menuBg));
   const hasUnlockedChannel =
     !settings.masterLocked && settings.unlockedChannel !== null;
 
@@ -83,8 +98,12 @@ export default function AppearanceSection({
       if (rect.width <= 0) return;
       const pct = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
       onChangeMenuBg(quantizePosition(pct));
+      // Smoothly return to live tube color mode when sliding Müzik Player Ekranı tube
+      if (activeScreenTheme.kind !== 'tube') {
+        onSelectScreenTheme({ kind: 'tube', id: 'tube' });
+      }
     },
-    [menuBlocked, onChangeMenuBg]
+    [menuBlocked, onChangeMenuBg, activeScreenTheme.kind, onSelectScreenTheme]
   );
 
   const handleMenuDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -145,23 +164,23 @@ export default function AppearanceSection({
       {/* Outer frame (--sp-frame) + Inner live Fon canvas (--sp-bg) */}
       <div className="glass-3d-console-outer flex h-full min-h-0 flex-col rounded-[26px] p-1.5 sm:p-2">
         <div className="glass-3d-console-inner flex h-full min-h-0 flex-col gap-2 rounded-[20px] p-2 sm:gap-2.5 sm:p-3">
-          {/* A) TOP CONTROL BAR — ONLY 3 ITEMS: [Logo] [Stretched M.Fonu tube + centered label] [M.Fonu switch] */}
+          {/* A) TOP CONTROL BAR — ONLY 3 ITEMS: [Logo] [Stretched Müzik Player Ekranı tube + label] [Lock switch] */}
           <div className="sp-console-inset flex flex-shrink-0 items-center gap-2.5 rounded-2xl px-2.5 py-2 sm:gap-3 sm:px-3">
-            {/* 1. Far Left: Live 3D Logo opens Custom Themes modal */}
+            {/* 1. Far Left: Live 3D Logo opens Müzik Player Ekranı Temaları & Renk Paletlerim */}
             <SahaPulseLogo
               onClick={() => setCustomModalOpen(true)}
-              ariaLabel="Özel Tema Kaydet ve Temalarım"
-              title="Özel tema kaydet / temalarım"
+              ariaLabel="Müzik Player Ekranı Temaları ve Özel Temalar"
+              title="Müzik Player Ekranı temaları"
             />
 
-            {/* 2 & 3. Enlarged M.Fonu tube + switch aligned on exact same horizontal midline */}
-            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1">
-              {/* Row 1, Col 1: Stretched horizontal rainbow M.Fonu slider */}
+            {/* 2 & 3. Stretched Müzik Player Ekranı tube + switch aligned on exact same midline */}
+            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5">
+              {/* Row 1, Col 1: Stretched horizontal rainbow Müzik Player Ekranı slider */}
               <div
                 ref={menuTrackRef}
                 role="slider"
                 tabIndex={menuBlocked ? -1 : 0}
-                aria-label="Müzik fonu renk sürgüsü"
+                aria-label="Müzik Player Ekranı renk sürgüsü"
                 aria-valuemin={0}
                 aria-valuemax={COLOR_STEPS}
                 aria-valuenow={Math.round(settings.menuBg * COLOR_STEPS)}
@@ -202,50 +221,57 @@ export default function AppearanceSection({
                       'linear-gradient(180deg, rgba(255,255,255,0.56) 0%, rgba(255,255,255,0) 100%)',
                   }}
                 />
-                {/* Vertical metallic 3D slider knob */}
+                {/* Vertical metallic 3D slider thumb with live --sp-music-bg inner color window */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 z-10 h-8 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-[5px] border-2"
+                  className="pointer-events-none absolute top-1/2 z-10 flex h-8 w-[18px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[5px] border-2 p-[2px]"
                   style={{
                     left: `calc(${settings.menuBg * 100}% * 0.9 + 5%)`,
                     borderColor: menuUnlocked ? '#4ade80' : '#ffffff',
                     background:
-                      'linear-gradient(90deg, #e2e8f0 0%, #64748b 50%, #1e293b 100%)',
-                    boxShadow: `0 2px 7px rgba(0,0,0,0.85), 0 0 8px ${menuPreviewHex}`,
+                      'linear-gradient(180deg, #e2e8f0 0%, #64748b 55%, #1e293b 100%)',
+                    boxShadow: '0 2px 7px rgba(0,0,0,0.88)',
                   }}
-                />
-              </div>
-
-              {/* Row 1, Col 2: Recessed-bezel M.Fonu capsule toggle switch (textless) */}
-              <div className="sp-switch-bezel flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onToggleSingleChannel('menuBg')}
-                  disabled={settings.masterLocked}
-                  aria-label={`M.Fonu kanalı ${menuUnlocked ? 'açık' : 'kilitli'}`}
-                  aria-pressed={menuUnlocked}
-                  className={`relative flex h-[18px] w-[36px] items-center rounded-full px-[2px] transition-all active:scale-95 disabled:opacity-50 ${
-                    menuUnlocked ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
-                  }`}
                 >
                   <span
-                    className="glass-3d-knob h-[13px] w-[13px] rounded-full transition-transform duration-150"
+                    className="h-full w-full rounded-[2.5px]"
                     style={{
-                      transform: menuUnlocked ? 'translateX(17px)' : 'translateX(0px)',
+                      background: 'var(--sp-music-bg)',
+                      boxShadow:
+                        'inset 0 1px 1px rgba(255,255,255,0.4), inset 0 -1px 1px rgba(0,0,0,0.35)',
                     }}
                   />
-                </button>
+                </span>
               </div>
 
-              {/* Row 2, Col 1: Centered M.Fonu label auto-contrasted to live --sp-bg */}
+              {/* Row 1, Col 2: Compact Müzik Player Ekranı capsule toggle switch (textless) */}
+              <button
+                type="button"
+                onClick={() => onToggleSingleChannel('menuBg')}
+                disabled={settings.masterLocked}
+                aria-label={`Müzik Player Ekranı kanalı ${menuUnlocked ? 'açık' : 'kilitli'}`}
+                aria-pressed={menuUnlocked}
+                className={`relative box-border flex h-[22px] w-[40px] flex-shrink-0 items-center rounded-full p-[2px] transition-all active:scale-95 disabled:opacity-50 ${
+                  menuUnlocked ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
+                }`}
+              >
+                <span
+                  className="glass-3d-knob h-[14px] w-[14px] rounded-full transition-transform duration-150"
+                  style={{
+                    transform: menuUnlocked ? 'translateX(19px)' : 'translateX(0px)',
+                  }}
+                />
+              </button>
+
+              {/* Row 2, Col 1: Centered single-line "Müzik Player Ekranı" label */}
               <span
-                className="text-center text-[10.5px] font-bold leading-none"
+                className="whitespace-nowrap text-center text-[10.5px] font-bold leading-none sm:text-[11px]"
                 style={{
                   color: menuUnlocked ? 'var(--sp-unlock-text)' : 'var(--sp-text)',
                   textShadow: menuUnlocked ? 'var(--sp-unlock-glow)' : 'none',
                 }}
               >
-                M.Fonu
+                Müzik Player Ekranı
               </span>
 
               {/* Row 2, Col 2: Empty spacer keeping Row 1 switch aligned with tube midline */}
@@ -253,41 +279,32 @@ export default function AppearanceSection({
             </div>
           </div>
 
-          {/* B) SECOND ROW: [Left: Recessed Tema Kilidi Bezel Slot]   [Right: Compact Modern | 3D] */}
+          {/* B) SECOND ROW: [Left: Compact 3D 🔒 / 🔓 emoji toggle]   [Right: Compact Modern | 3D] */}
           <div className="flex flex-shrink-0 items-center justify-between gap-2">
-            {/* Wide recessed 3D plastic/metallic bezel housing for Tema Kilidi */}
+            {/* Compact 3D Lock Emoji Button (NO "Tema Kilidi" text) */}
             <button
               type="button"
               onClick={onToggleMasterLock}
               aria-pressed={settings.masterLocked}
-              aria-label={`Tema kilidi ${settings.masterLocked ? 'açık' : 'kapalı'}`}
-              title={settings.masterLocked ? 'Tema kilidini kapat' : 'Tema kilidini aç'}
-              className="sp-lock-slot flex-shrink-0 active:scale-[0.98]"
+              aria-label={settings.masterLocked ? 'Kilit kapalı' : 'Kilit açık'}
+              title={settings.masterLocked ? 'Kilidi aç' : 'Kilitle'}
+              className={`glass-3d-btn flex h-[34px] w-[44px] flex-shrink-0 items-center justify-center rounded-xl text-[17px] leading-none ${
+                settings.masterLocked ? '' : ''
+              }`}
+              style={
+                settings.masterLocked
+                  ? {
+                      background:
+                        'linear-gradient(180deg, #4ade80 0%, #16a34a 52%, #0f5c2a 100%)',
+                      borderColor: 'rgba(187, 247, 208, 0.95)',
+                      boxShadow:
+                        '0 0 14px rgba(34, 197, 94, 0.72), 0 4px 10px rgba(0, 0, 0, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.65)',
+                    }
+                  : undefined
+              }
             >
-              <span
-                className={`relative flex h-[18px] w-[36px] flex-shrink-0 items-center rounded-full px-[2px] transition-all ${
-                  settings.masterLocked
-                    ? 'glass-3d-toggle-neon'
-                    : 'glass-3d-toggle-off'
-                }`}
-              >
-                <span
-                  className="glass-3d-knob h-[13px] w-[13px] rounded-full transition-transform duration-150"
-                  style={{
-                    transform: settings.masterLocked
-                      ? 'translateX(17px)'
-                      : 'translateX(0px)',
-                  }}
-                />
-              </span>
-              <span
-                className="whitespace-nowrap text-[11px] font-bold leading-none"
-                style={{
-                  color: settings.masterLocked ? 'var(--sp-unlock-text)' : 'var(--sp-text)',
-                  textShadow: settings.masterLocked ? 'var(--sp-unlock-glow)' : 'none',
-                }}
-              >
-                Tema Kilidi
+              <span aria-hidden="true" className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                {settings.masterLocked ? '🔒' : '🔓'}
               </span>
             </button>
 
@@ -316,9 +333,38 @@ export default function AppearanceSection({
             </div>
           </div>
 
-          {/* C + D) 6 RECESSED-BEZEL TOGGLES & 6 TALL GLASS TUBES — live --sp-bg stage behind tubes! */}
-          <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
-            <div className="grid h-full min-h-0 grid-cols-6 gap-[4px] sm:gap-2">
+          {/* C + D) STRICT 6-COLUMN NON-OVERLAPPING LOCK SWITCH ROW + 6 TALL LIVE-COLORED GLASS TUBES */}
+          <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
+            {/* Strict 6-column CSS Grid for compact capsule lock switches — zero overlap even at 360px */}
+            <div className="grid flex-shrink-0 grid-cols-6 items-center justify-items-center gap-[4px] sm:gap-2">
+              {TUBE_CHANNELS.map((channel) => {
+                const active =
+                  !settings.masterLocked && settings.unlockedChannel === channel.key;
+                return (
+                  <button
+                    key={channel.key}
+                    type="button"
+                    onClick={() => onToggleSingleChannel(channel.key)}
+                    disabled={settings.masterLocked}
+                    aria-label={`${channel.label} kanalı ${active ? 'açık' : 'kilitli'}`}
+                    aria-pressed={active}
+                    className={`relative box-border flex h-[22px] w-full max-w-[40px] items-center rounded-full p-[2px] transition-all active:scale-95 disabled:opacity-50 ${
+                      active ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
+                    }`}
+                  >
+                    <span
+                      className="glass-3d-knob h-[14px] w-[14px] flex-shrink-0 rounded-full transition-transform duration-150"
+                      style={{
+                        transform: active ? 'translateX(18px)' : 'translateX(0px)',
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 6 Tall Live-Colored Spectrum Tubes */}
+            <div className="grid min-h-0 flex-1 grid-cols-6 gap-[4px] sm:gap-2">
               {TUBE_CHANNELS.map((channel) => (
                 <ColorTube
                   key={channel.key}
@@ -327,14 +373,13 @@ export default function AppearanceSection({
                   position={settings.channels[channel.key]}
                   isUnlocked={settings.unlockedChannel === channel.key}
                   masterLocked={settings.masterLocked}
-                  onToggleChannel={() => onToggleSingleChannel(channel.key)}
                   onChange={(pos) => onChangeChannel(channel.key, pos)}
                 />
               ))}
             </div>
           </div>
 
-          {/* E) COMPACT BOTTOM 5-BUTTON BAR (42x36px) — more room for vertical tubes! */}
+          {/* E) COMPACT BOTTOM 5-BUTTON BAR (42x36px) */}
           <div className="flex flex-shrink-0 items-center justify-between gap-2 pt-0.5">
             {/* Left Group: Crisp symmetrical filled left-pointing triangle Back + Reset */}
             <div className="flex items-center gap-1.5">
@@ -407,12 +452,19 @@ export default function AppearanceSection({
         </div>
       </div>
 
-      {/* Custom Themes Save / Manage Modal (triggered by top-left logo) */}
+      {/* Müzik Player Ekranı Temaları & Renk Paletlerim Modal */}
       <CustomThemesModal
         open={customModalOpen}
         onClose={() => setCustomModalOpen(false)}
         customThemes={customThemes}
         activeThemeId={settings.activeThemeId}
+        activeScreenTheme={activeScreenTheme}
+        uploadedScreenThemes={uploadedScreenThemes}
+        screenThemeUrls={screenThemeUrls}
+        onSelectScreenTheme={onSelectScreenTheme}
+        onImportScreenThemeFile={onImportScreenThemeFile}
+        onDownloadScreenThemeUrl={onDownloadScreenThemeUrl}
+        onDeleteScreenTheme={onDeleteScreenTheme}
         onSaveNew={(name) => {
           onSaveCustomTheme(name);
         }}

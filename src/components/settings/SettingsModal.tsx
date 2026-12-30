@@ -18,6 +18,10 @@ import type {
   TubeChannelKey,
   TypographySettings,
 } from '../../lib/theme';
+import type {
+  ScreenThemeSelection,
+  UploadedScreenThemeMeta,
+} from '../../lib/screenThemes';
 import ModalHeader from '../ModalHeader';
 import SahaPulseLogo from '../SahaPulseLogo';
 import AppearanceSection from './AppearanceSection';
@@ -35,6 +39,13 @@ interface Props {
   onClose: () => void;
   themeSettings: ThemeSettings;
   customThemes: CustomTheme[];
+  activeScreenTheme: ScreenThemeSelection;
+  uploadedScreenThemes: UploadedScreenThemeMeta[];
+  screenThemeUrls: Record<string, string>;
+  onSelectScreenTheme: (sel: ScreenThemeSelection) => void;
+  onImportScreenThemeFile: (file: File) => Promise<void>;
+  onDownloadScreenThemeUrl: (url: string) => Promise<void>;
+  onDeleteScreenTheme: (id: string) => Promise<void>;
   typography: TypographySettings;
   onChangeTypography: (next: TypographySettings) => void;
   onSaveTypography: () => void;
@@ -102,6 +113,13 @@ export default function SettingsModal({
   onClose,
   themeSettings,
   customThemes,
+  activeScreenTheme,
+  uploadedScreenThemes,
+  screenThemeUrls,
+  onSelectScreenTheme,
+  onImportScreenThemeFile,
+  onDownloadScreenThemeUrl,
+  onDeleteScreenTheme,
   typography,
   onChangeTypography,
   onSaveTypography,
@@ -182,6 +200,13 @@ export default function SettingsModal({
         <AppearanceSection
           settings={themeSettings}
           customThemes={customThemes}
+          activeScreenTheme={activeScreenTheme}
+          uploadedScreenThemes={uploadedScreenThemes}
+          screenThemeUrls={screenThemeUrls}
+          onSelectScreenTheme={onSelectScreenTheme}
+          onImportScreenThemeFile={onImportScreenThemeFile}
+          onDownloadScreenThemeUrl={onDownloadScreenThemeUrl}
+          onDeleteScreenTheme={onDeleteScreenTheme}
           onChangeChannel={onChangeChannel}
           onToggleSingleChannel={onToggleSingleChannel}
           onToggleMasterLock={onToggleMasterLock}

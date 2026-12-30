@@ -48,6 +48,20 @@ import type {
   TubeChannelKey,
   TypographySettings,
 } from './lib/theme';
+import {
+  deleteThemeBlob,
+  downloadThemeFromUrl,
+  getThemeBlob,
+  loadActiveScreenTheme,
+  loadUploadedThemeMetas,
+  saveActiveScreenTheme,
+  saveMediaThemeBlob,
+  saveUploadedThemeMetas,
+} from './lib/screenThemes';
+import type {
+  ScreenThemeSelection,
+  UploadedScreenThemeMeta,
+} from './lib/screenThemes';
 import { APP_VERSION, useAutoUpdate } from './lib/useAutoUpdate';
 
 type Tab = 'kutuphane' | 'listeler';
@@ -77,6 +91,13 @@ export default function App() {
 
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(loadThemeSettings);
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>(loadCustomThemes);
+  const [activeScreenTheme, setActiveScreenTheme] = useState<ScreenThemeSelection>(
+    loadActiveScreenTheme
+  );
+  const [uploadedScreenThemes, setUploadedScreenThemes] = useState<UploadedScreenThemeMeta[]>(
+    loadUploadedThemeMetas
+  );
+  const [screenThemeUrls, setScreenThemeUrls] = useState<Record<string, string>>({});
   const [typography, setTypography] = useState<TypographySettings>(loadTypographySettings);
   const [themeToast, setThemeToast] = useState<{ text: string; locked: boolean } | null>(null);
   const [artworkUrls, setArtworkUrls] = useState<Record<string, string>>({});
@@ -105,6 +126,141 @@ export default function App() {
     applyTypographyToDocument(typography, themeSettings);
     saveTypographySettings(typography);
   }, [typography, themeSettings]);
+
+  // Persist active Müzik Player Ekranı theme selection
+  useEffect(() => {
+    saveActiveScreenTheme(activeScreenTheme);
+  }, [activeScreenTheme]);
+
+  // Hydrate object URLs for uploaded/downloaded screen theme media stored in IndexedDB
+  const screenThemeUrlsRef = useRef<Record<string, string>>({});
+  screenThemeUrlsRef.current = screenThemeUrls;
+
+  useEffect(() => {
+    let cancelled = false;
+    uploadedScreenThemes.forEach((meta) => {
+      if (screenThemeUrlsRef.current[meta.id]) return;
+      void getThemeBlob(meta.id).then((blob) => {
+        if (!blob || cancelled) return;
+        const url = URL.createObjectURL(blob);
+        setScreenThemeUrls((prev) => {
+          if (prev[meta.id]) {
+            URL.revokeObjectURL(url);
+            return prev;
+          }
+          return { ...prev, [meta.id]: url };
+        });
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [uploadedScreenThemes]);
+
+  const handleSelectScreenTheme = useCallback((sel: ScreenThemeSelection) => {
+    setActiveScreenTheme(sel);
+  }, []);
+
+  const importJsonPalette = useCallback(
+    (raw: unknown, fallbackName: string) => {
+      const obj = raw as Partial<CustomTheme>;
+      if (!obj || typeof obj !== 'object' || !obj.channels) {
+        throw new Error('Geçersiz JSON tema dosyası.');
+      }
+      const nextChannels = { ...themeSettings.channels };
+      const keys: TubeChannelKey[] = ['aktif', 'pasif', 'cerceve', 'fon', 'logoF', 'logoR'];
+      for (const k of keys) {
+        const v = obj.channels[k];
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          nextChannels[k] = quantizePosition(v);
+        }
+      }
+      const nextMenuBg =
+        typeof obj.menuBg === 'number' && Number.isFinite(obj.menuBg)
+          ? quantizePosition(obj.menuBg)
+          : themeSettings.menuBg;
+      const newItem: CustomTheme = {
+        id: `ct_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        name: typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : fallbackName,
+        channels: nextChannels,
+        menuBg: nextMenuBg,
+        dimension: obj.dimension === '2d' || obj.dimension === '3d' ? obj.dimension : undefined,
+        createdAt: Date.now(),
+      };
+      setCustomThemes((prev) => {
+        const next = [newItem, ...prev];
+        saveCustomThemes(next);
+        return next;
+      });
+      setThemeSettings((prev) => ({
+        ...prev,
+        activeThemeId: `custom:${newItem.id}`,
+        activeThemeName: newItem.name,
+        channels: { ...newItem.channels },
+        menuBg: newItem.menuBg,
+        dimension: newItem.dimension ?? prev.dimension,
+      }));
+    },
+    [themeSettings.channels, themeSettings.menuBg]
+  );
+
+  const handleImportScreenThemeFile = useCallback(
+    async (file: File) => {
+      if (/\.json$/i.test(file.name) || file.type === 'application/json') {
+        const text = await file.text();
+        importJsonPalette(JSON.parse(text), file.name.replace(/\.[^.]+$/, ''));
+        return;
+      }
+      const meta = await saveMediaThemeBlob(file, file.name, 'file', file.name);
+      const url = URL.createObjectURL(file);
+      setScreenThemeUrls((prev) => ({ ...prev, [meta.id]: url }));
+      setUploadedScreenThemes((prev) => {
+        const next = [meta, ...prev];
+        saveUploadedThemeMetas(next);
+        return next;
+      });
+      setActiveScreenTheme({ kind: 'custom', id: meta.id });
+    },
+    [importJsonPalette]
+  );
+
+  const handleDownloadScreenThemeUrl = useCallback(
+    async (url: string) => {
+      const result = await downloadThemeFromUrl(url);
+      if (result.type === 'palette') {
+        importJsonPalette(result.data, result.name);
+        return;
+      }
+      const blobUrl = URL.createObjectURL(result.blob);
+      setScreenThemeUrls((prev) => ({ ...prev, [result.meta.id]: blobUrl }));
+      setUploadedScreenThemes((prev) => {
+        const next = [result.meta, ...prev];
+        saveUploadedThemeMetas(next);
+        return next;
+      });
+      setActiveScreenTheme({ kind: 'custom', id: result.meta.id });
+    },
+    [importJsonPalette]
+  );
+
+  const handleDeleteScreenTheme = useCallback(async (id: string) => {
+    await deleteThemeBlob(id);
+    setUploadedScreenThemes((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      saveUploadedThemeMetas(next);
+      return next;
+    });
+    setScreenThemeUrls((prev) => {
+      const old = prev[id];
+      if (old) URL.revokeObjectURL(old);
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+    setActiveScreenTheme((prev) =>
+      prev.kind === 'custom' && prev.id === id ? { kind: 'tube', id: 'tube' } : prev
+    );
+  }, []);
 
   const showThemeToast = useCallback((text: string, locked = false) => {
     setThemeToast({ text, locked });
@@ -258,7 +414,9 @@ export default function App() {
     );
   }, []);
 
-  // Main-screen top-left logo click cycles: 4 ready presets -> all saved custom themes
+  // Main-screen top-left logo click:
+  //  - If locked (🔒): show brief passive toast "Tema kilidi açık" (do NOT switch theme)
+  //  - If unlocked (🔓): silently cycle presets/custom themes with NO theme-name toast!
   const cycleThemeFromLogo = useCallback(() => {
     if (themeSettings.masterLocked) {
       showThemeToast('Tema kilidi açık', true);
@@ -276,7 +434,6 @@ export default function App() {
         dimension: next.dimension ?? prev.dimension,
       };
     });
-    showThemeToast(`Tema: ${next.label}`, false);
   }, [themeSettings.masterLocked, themeSettings.activeThemeId, customThemes, showThemeToast]);
 
   const refreshArtwork = useCallback((ids: string[]) => {
@@ -726,6 +883,17 @@ export default function App() {
       <PlayerBar
         track={currentTrack}
         artworkUrl={currentTrack ? artworkUrls[currentTrack.id] : undefined}
+        activeScreenTheme={activeScreenTheme}
+        activeScreenThemeUrl={
+          activeScreenTheme.kind === 'custom'
+            ? screenThemeUrls[activeScreenTheme.id] ?? null
+            : null
+        }
+        activeScreenThemeMeta={
+          activeScreenTheme.kind === 'custom'
+            ? uploadedScreenThemes.find((m) => m.id === activeScreenTheme.id) ?? null
+            : null
+        }
         isPlaying={player.isPlaying}
         currentTime={player.currentTime}
         duration={player.duration}
@@ -778,6 +946,13 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         themeSettings={themeSettings}
         customThemes={customThemes}
+        activeScreenTheme={activeScreenTheme}
+        uploadedScreenThemes={uploadedScreenThemes}
+        screenThemeUrls={screenThemeUrls}
+        onSelectScreenTheme={handleSelectScreenTheme}
+        onImportScreenThemeFile={handleImportScreenThemeFile}
+        onDownloadScreenThemeUrl={handleDownloadScreenThemeUrl}
+        onDeleteScreenTheme={handleDeleteScreenTheme}
         typography={typography}
         onChangeTypography={setTypography}
         onSaveTypography={saveTypographyNow}

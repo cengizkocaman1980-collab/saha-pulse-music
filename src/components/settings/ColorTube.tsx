@@ -3,7 +3,9 @@ import {
   COLOR_STEPS,
   TUBE_SPECTRUM_GRADIENT,
   getChannelDisplayHex,
+  getHighResRgb,
   quantizePosition,
+  relativeLuminance,
 } from '../../lib/theme';
 import type { TubeChannelKey } from '../../lib/theme';
 
@@ -13,7 +15,6 @@ interface Props {
   position: number; // 0 (top) .. 1 (bottom)
   isUnlocked: boolean; // strictly AT MOST 1 channel unlocked across all 7
   masterLocked: boolean;
-  onToggleChannel: () => void;
   onChange: (nextPos: number) => void;
 }
 
@@ -23,14 +24,21 @@ export default function ColorTube({
   position,
   isUnlocked,
   masterLocked,
-  onToggleChannel,
   onChange,
 }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
 
   const clampedPos = quantizePosition(position);
+  const previewRgb = getHighResRgb(clampedPos);
   const previewHex = getChannelDisplayHex(channelKey, clampedPos);
+  const previewLum = relativeLuminance(previewRgb);
+  const spTextColor = previewLum > 0.45 ? '#071019' : '#f8fafc';
+  const spTextShadow =
+    previewLum > 0.45
+      ? '0 1px 0 rgba(255,255,255,0.45)'
+      : '0 1px 2px rgba(0,0,0,0.82)';
+
   const active = isUnlocked && !masterLocked;
   const blocked = !active;
 
@@ -76,7 +84,7 @@ export default function ColorTube({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (blocked) return;
-    const fineStep = 1 / 200; // crisp keyboard fine-step inside 2,400+ resolution engine
+    const fineStep = 1 / 200;
     if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
       e.preventDefault();
       onChange(quantizePosition(clampedPos - fineStep));
@@ -94,28 +102,7 @@ export default function ColorTube({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col items-center gap-1.5 select-none">
-      {/* C) Compact recessed-bezel horizontal capsule lock switch (no text) */}
-      <div className="sp-switch-bezel flex-shrink-0">
-        <button
-          type="button"
-          onClick={onToggleChannel}
-          disabled={masterLocked}
-          aria-label={`${label} kanalı ${active ? 'açık' : 'kilitli'}`}
-          aria-pressed={active}
-          className={`relative flex h-[18px] w-[36px] items-center rounded-full px-[2px] transition-all active:scale-95 disabled:opacity-50 ${
-            active ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
-          }`}
-        >
-          <span
-            className="glass-3d-knob h-[13px] w-[13px] rounded-full transition-transform duration-150"
-            style={{
-              transform: active ? 'translateX(17px)' : 'translateX(0px)',
-            }}
-          />
-        </button>
-      </div>
-
-      {/* D) Tall thin 3D glass vertical high-res spectrum tube */}
+      {/* Tall thin 3D glass vertical high-res spectrum tube */}
       <div
         ref={trackRef}
         role="slider"
@@ -149,7 +136,6 @@ export default function ColorTube({
           className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-full"
           style={{ background: TUBE_SPECTRUM_GRADIENT }}
         >
-          {/* Smoky frosted glass lock filter for all locked channels */}
           {blocked && (
             <div
               className="absolute inset-0 transition-opacity duration-200"
@@ -177,7 +163,7 @@ export default function ColorTube({
           />
         </div>
 
-        {/* 3D Metallic Knob Handle (SP neon-green on Active; white-rimmed compact on Locked) */}
+        {/* 3D Live-Colored Knob Handle (SP neon-green on Active; metallic-rimmed on Locked) */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 transition-[box-shadow,transform] duration-100"
@@ -187,27 +173,26 @@ export default function ColorTube({
         >
           {active ? (
             <div
-              className="relative flex h-[24px] w-[42px] items-center justify-center rounded-full border-2 sm:h-[26px] sm:w-[46px]"
+              className="relative flex h-[24px] w-[42px] items-center justify-center overflow-hidden rounded-full border-2 sm:h-[26px] sm:w-[46px]"
               style={{
-                background:
-                  'linear-gradient(180deg, #4b5a6e 0%, #17212e 50%, #090e16 100%)',
+                backgroundColor: previewHex,
                 borderColor: '#4ade80',
                 boxShadow:
-                  '0 0 14px rgba(34, 197, 94, 0.92), 0 4px 10px rgba(0,0,0,0.85), inset 0 1.5px 1px rgba(255,255,255,0.78), inset 0 -2px 4px rgba(0,0,0,0.65)',
+                  '0 0 14px rgba(34, 197, 94, 0.92), 0 4px 10px rgba(0,0,0,0.8), inset 0 1.5px 1px rgba(255,255,255,0.68), inset 0 -2px 4px rgba(0,0,0,0.35)',
               }}
             >
               <span
-                className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-t-full"
+                className="pointer-events-none absolute inset-x-[4%] top-[1.5px] h-[46%] rounded-full"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 100%)',
+                    'linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0) 100%)',
                 }}
               />
               <span
-                className="relative z-10 text-[9px] font-black tracking-wider sm:text-[10px]"
+                className="relative z-10 text-[9.5px] font-black tracking-wider sm:text-[10.5px]"
                 style={{
-                  color: '#e6fff2',
-                  textShadow: `0 0 6px ${previewHex}, 0 1px 2px rgba(0,0,0,0.9)`,
+                  color: spTextColor,
+                  textShadow: spTextShadow,
                 }}
               >
                 SP
@@ -215,20 +200,21 @@ export default function ColorTube({
             </div>
           ) : (
             <div
-              className="relative h-[15px] w-[34px] rounded-full border-[1.5px] sm:h-[17px] sm:w-[38px]"
+              className="relative flex h-[17px] w-[36px] items-center justify-center overflow-hidden rounded-full border-[1.5px] p-[2px] sm:h-[19px] sm:w-[40px]"
               style={{
                 background:
-                  'linear-gradient(180deg, #d7e2f0 0%, #64748b 52%, #1e293b 100%)',
-                borderColor: 'rgba(255, 255, 255, 0.9)',
+                  'linear-gradient(180deg, #e2e8f0 0%, #64748b 55%, #1e293b 100%)',
+                borderColor: 'rgba(255, 255, 255, 0.92)',
                 boxShadow:
-                  '0 3px 7px rgba(0,0,0,0.85), inset 0 1.5px 1px rgba(255,255,255,0.92), inset 0 -2px 3px rgba(0,0,0,0.45)',
+                  '0 3px 7px rgba(0,0,0,0.82), inset 0 1px 1px rgba(255,255,255,0.88)',
               }}
             >
               <span
-                className="absolute inset-x-1.5 top-1/2 h-[3px] -translate-y-1/2 rounded-full"
+                className="h-full w-full rounded-full"
                 style={{
                   backgroundColor: previewHex,
-                  boxShadow: `0 0 4px ${previewHex}`,
+                  boxShadow:
+                    'inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 2px rgba(0,0,0,0.35)',
                 }}
               />
             </div>
