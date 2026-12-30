@@ -1,4 +1,4 @@
-import { Check, FolderOpen, Globe, Palette, Save, Trash2, X } from 'lucide-react';
+import { Check, FolderOpen, Globe, Palette, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import {
   BUILT_IN_SCREEN_THEMES,
@@ -10,6 +10,7 @@ import type {
 import { getHighResRgb, rgbToHex } from '../../lib/theme';
 import type { CustomTheme } from '../../lib/theme';
 import ScreenThemeBackdrop from '../ScreenThemeBackdrop';
+import SaveCheckIcon from '../ui/SaveCheckIcon';
 import { spAlert, spConfirm, spPrompt } from '../ui/SpDialog';
 
 type ModalTab = 'presets' | 'uploads' | 'import' | 'palettes';
@@ -309,7 +310,7 @@ export default function CustomThemesModal({
                         <button
                           type="button"
                           onClick={() => void handleDeleteUpload(item)}
-                          className="glass-3d-btn glass-3d-btn-danger absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full"
+                          className="glass-3d-btn absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full"
                           aria-label={`${item.name} temasını sil`}
                           title="Sil"
                         >
@@ -355,7 +356,7 @@ export default function CustomThemesModal({
                 type="button"
                 disabled={busy}
                 onClick={() => void handleUrlDownload()}
-                className="glass-3d-btn glass-3d-btn-cyan flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left disabled:opacity-55"
+                className="glass-3d-btn flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left disabled:opacity-55"
               >
                 <span className="glass-3d-icon-box flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-white/20">
                   <Globe size={22} />
@@ -398,11 +399,11 @@ export default function CustomThemesModal({
                 <button
                   type="button"
                   onClick={handleSavePalette}
-                  className="sp-save-disk-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl"
+                  className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl"
                   aria-label="Özel renk paletini kaydet"
                   title="Kaydet"
                 >
-                  <Save size={20} />
+                  <SaveCheckIcon size={20} />
                 </button>
               </div>
 
@@ -465,7 +466,7 @@ export default function CustomThemesModal({
                         <button
                           type="button"
                           onClick={() => void handleDeletePalette(item)}
-                          className="glass-3d-btn glass-3d-btn-danger flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-xl"
+                          className="glass-3d-btn flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-xl"
                           aria-label={`${item.name} paletini sil`}
                           title="Sil"
                         >

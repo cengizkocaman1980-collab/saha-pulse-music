@@ -77,11 +77,11 @@ export default function AudioVisualizer({
 
       ctx.clearRect(0, 0, width, height);
 
-      // Read live CSS theme colors each frame so dragging Tüp colors updates visualizer instantaneously
-      const rootStyle = getComputedStyle(document.documentElement);
-      const activeColor = rootStyle.getPropertyValue('--sp-active').trim() || '#00d4ff';
-      const musicBgColor = rootStyle.getPropertyValue('--sp-music-bg').trim() || '#6b7688';
-      const is2d = document.documentElement.dataset.dimension === '2d';
+      // Read live inline CSS theme colors (zero forced style recalc on 60fps loop!)
+      const rootEl = document.documentElement;
+      const activeColor = rootEl.style.getPropertyValue('--sp-active').trim() || '#00d4ff';
+      const musicBgColor = rootEl.style.getPropertyValue('--sp-music-bg').trim() || '#6b7688';
+      const is2d = rootEl.dataset.dimension === '2d';
 
       const bgRgb = parseHexColor(musicBgColor);
       const actRgb = parseHexColor(activeColor);
@@ -165,18 +165,31 @@ export default function AudioVisualizer({
       }
       ctx.restore();
 
-      // Keep running while playing OR while bars smoothly decay to rest (saves battery!)
-      if (isPlaying || maxEnergy > 0.008) {
+      // Keep running only while tab visible AND (playing OR bars smoothly decaying to rest)
+      if (!document.hidden && (isPlaying || maxEnergy > 0.008)) {
         rafId = requestAnimationFrame(draw);
       } else {
         rafId = null;
       }
     };
 
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId != null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      } else if (isPlaying && rafId == null && active) {
+        rafId = requestAnimationFrame(draw);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
     rafId = requestAnimationFrame(draw);
 
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
       ro.disconnect();
       if (rafId != null) cancelAnimationFrame(rafId);
     };

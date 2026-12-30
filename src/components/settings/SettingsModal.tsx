@@ -24,6 +24,7 @@ import type {
 } from '../../lib/screenThemes';
 import ModalHeader from '../ModalHeader';
 import SahaPulseLogo from '../SahaPulseLogo';
+import SaveCheckIcon from '../ui/SaveCheckIcon';
 import AppearanceSection from './AppearanceSection';
 import TypographySection from './TypographySection';
 
@@ -566,7 +567,7 @@ export default function SettingsModal({
                     type="button"
                     onClick={onCheckUpdate}
                     disabled={checkingUpdate}
-                    className="glass-3d-btn glass-3d-btn-cyan flex min-h-[40px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold disabled:opacity-60"
+                    className="glass-3d-btn flex min-h-[40px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold disabled:opacity-60"
                   >
                     <RefreshCw
                       size={14}
@@ -588,7 +589,7 @@ export default function SettingsModal({
           )}
         </div>
 
-        {/* Dedicated non-overlapping bottom footer bar with prominent centered 💾 emoji Save button */}
+        {/* Dedicated non-overlapping bottom footer bar with clean monochrome Save button */}
         <div
           className="flex flex-shrink-0 items-center justify-end border-t px-3.5 py-2.5"
           style={{ borderTopColor: 'var(--sp-frame-soft-border)' }}
@@ -596,18 +597,13 @@ export default function SettingsModal({
           <button
             type="button"
             onClick={handleBottomSave}
-            className={`sp-save-disk-btn flex h-[48px] w-[52px] items-center justify-center rounded-2xl ${
+            className={`glass-3d-btn flex h-[48px] w-[52px] items-center justify-center rounded-2xl ${
               saveFlash ? 'sp-save-flash' : ''
             }`}
             aria-label="Ayarları kaydet"
             title="Kaydet"
           >
-            <span
-              aria-hidden="true"
-              className="text-[24px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
-            >
-              💾
-            </span>
+            <SaveCheckIcon size={22} />
           </button>
         </div>
       </div>

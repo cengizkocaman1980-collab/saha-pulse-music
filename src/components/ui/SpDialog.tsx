@@ -138,9 +138,9 @@ export default function SpDialogHost() {
             className="glass-3d-icon-box flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
             style={{
               background: req.danger
-                ? 'linear-gradient(180deg, #fb7185 0%, #e11d48 58%, #7f1d1d 100%)'
+                ? 'linear-gradient(180deg, var(--sp-passive-top) 0%, var(--sp-passive) 52%, var(--sp-passive-bottom) 100%)'
                 : 'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 58%, var(--sp-active-dark) 100%)',
-              color: req.danger ? '#ffffff' : 'var(--sp-active-contrast)',
+              color: req.danger ? 'var(--sp-passive-contrast)' : 'var(--sp-active-contrast)',
             }}
           >
             {req.danger ? <Trash2 size={17} /> : <Info size={17} />}
@@ -192,7 +192,7 @@ export default function SpDialogHost() {
             type="button"
             onClick={handleConfirm}
             className={`glass-3d-btn flex min-h-[42px] items-center gap-1.5 rounded-2xl px-5 text-sm font-extrabold ${
-              req.danger ? 'glass-3d-btn-danger' : 'glass-3d-btn-active'
+              req.danger ? '' : 'glass-3d-btn-active'
             }`}
           >
             <Check size={16} />

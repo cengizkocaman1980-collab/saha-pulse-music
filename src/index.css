@@ -178,11 +178,13 @@ select option {
 }
 
 /* =================================================================
-   SAHA PULSE 3-LAYER THICK GLASS 3D BUTTON FORMULA (DEFAULT: 3D)
-     1. Thick outer bezel (2.5px border) + deep drop shadow
-     2. Inset curved upper glass dome (::before)
-     3. Bottom inner light reflection capsule (::after)
-     4. Strong top-to-bottom contrast + clean clipping + z-index: 2 children
+   FRAMELESS EPOXY GLASS 3D BUTTON PHYSICS (EXACT SP LOGO FORMULA)
+     - ZERO outer border / metallic rim / plastic bezel (border: none)
+     - Single clean rounded cast-epoxy body (overflow: hidden)
+     - Soft upper curved oval glass dome reflection (::before)
+     - Soft borderless bottom bulge light refraction (::after)
+     - Soft outer ambient drop shadow ONLY; subtle sink on :active
+     - Save / Delete / Cyan variants ALL bind strictly to --sp-passive
    ================================================================= */
 
 .glass-3d-btn,
@@ -201,8 +203,11 @@ select option {
   transform: translateZ(0);
 }
 
-/* Base 3D thick glass passive button */
-.glass-3d-btn {
+/* Base frameless epoxy glass passive button (--sp-passive) */
+.glass-3d-btn,
+.glass-3d-btn-cyan,
+.sp-save-disk-btn,
+.glass-3d-btn-danger {
   background: linear-gradient(
     180deg,
     var(--sp-passive-top) 0%,
@@ -211,19 +216,16 @@ select option {
   );
   color: var(--sp-passive-contrast);
   text-shadow: var(--sp-passive-text-shadow);
-  border: 2.5px solid var(--sp-passive-border);
+  border: none !important;
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.52),
-    0 2px 4px rgba(0, 0, 0, 0.38),
-    inset 0 1px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.42);
+    0 5px 12px rgba(0, 0, 0, 0.45),
+    0 2px 4px rgba(0, 0, 0, 0.28);
   transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 140ms ease,
-    border-color 140ms ease,
     filter 140ms ease;
 }
 
-/* Layer 2: Inset curved upper glass dome (::before) — exact Saha Pulse formula */
+/* Layer 2: Soft upper curved oval glass dome reflection (::before) */
 .glass-3d-btn::before,
 .glass-3d-btn-active::before,
 .glass-3d-btn-cyan::before,
@@ -233,22 +235,22 @@ select option {
 .glass-3d-pill-badge::before {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 4%;
-  right: 4%;
-  height: 48%;
+  top: 0;
+  left: 3%;
+  right: 3%;
+  height: 50%;
   border-radius: inherit;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(255, 255, 255, 0.34) 55%,
-    rgba(255, 255, 255, 0.03) 100%
+    rgba(255, 255, 255, 0.54) 0%,
+    rgba(255, 255, 255, 0.16) 56%,
+    rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;
   z-index: 1;
 }
 
-/* Layer 3: Bottom inner light reflection capsule (::after) — CRITICAL */
+/* Layer 3: Borderless horizontal bottom glass bulge light refraction (::after) */
 .glass-3d-btn::after,
 .glass-3d-btn-active::after,
 .glass-3d-btn-cyan::after,
@@ -258,15 +260,16 @@ select option {
 .glass-3d-pill-badge::after {
   content: '';
   position: absolute;
-  bottom: 3px;
+  bottom: 2px;
   left: 10%;
   right: 10%;
-  height: 22%;
+  height: 26%;
   border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.24) 0%,
-    rgba(255, 255, 255, 0.06) 100%
+  background: radial-gradient(
+    ellipse at 50% 70%,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.14) 52%,
+    rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;
   z-index: 1;
@@ -277,15 +280,15 @@ select option {
 .glass-3d-topbar::before {
   content: '';
   position: absolute;
-  top: 2px;
+  top: 0;
   left: 2%;
   right: 2%;
   height: 40%;
   border-radius: inherit;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.2) 0%,
-    rgba(255, 255, 255, 0.06) 55%,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.05) 55%,
     rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;
@@ -306,15 +309,17 @@ select option {
 }
 
 /* Physical sink on press */
-.glass-3d-btn:active:not(:disabled) {
-  transform: translateY(1.5px) scale(0.98);
+.glass-3d-btn:active:not(:disabled),
+.sp-save-disk-btn:active:not(:disabled),
+.glass-3d-btn-cyan:active:not(:disabled),
+.glass-3d-btn-danger:active:not(:disabled) {
+  transform: translateY(1.5px) scale(0.975);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.5),
-    inset 0 3px 7px rgba(0, 0, 0, 0.5),
-    inset 0 -1px 2px rgba(255, 255, 255, 0.16);
+    0 2px 6px rgba(0, 0, 0, 0.48),
+    inset 0 2px 6px rgba(0, 0, 0, 0.28);
 }
 
-/* Active thick 3D glass button (--sp-active) */
+/* Active frameless epoxy glass button (--sp-active) */
 .glass-3d-btn-active {
   background: linear-gradient(
     180deg,
@@ -322,76 +327,30 @@ select option {
     var(--sp-active) 50%,
     var(--sp-active-dark) 100%
   );
-  border: 2.5px solid var(--sp-active-border);
+  border: none !important;
   color: var(--sp-active-contrast);
   text-shadow: var(--sp-active-text-shadow);
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.52),
-    0 2px 4px rgba(0, 0, 0, 0.38),
-    0 0 12px var(--sp-active-glow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.36);
+    0 5px 12px rgba(0, 0, 0, 0.45),
+    0 2px 4px rgba(0, 0, 0, 0.28),
+    0 0 12px var(--sp-active-glow);
 }
 
 .glass-3d-btn-active:active:not(:disabled) {
-  transform: translateY(1.5px) scale(0.98);
+  transform: translateY(1.5px) scale(0.975);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.48),
+    0 2px 6px rgba(0, 0, 0, 0.46),
     0 0 8px var(--sp-active-glow),
-    inset 0 3px 7px rgba(0, 0, 0, 0.42);
+    inset 0 2px 6px rgba(0, 0, 0, 0.26);
 }
 
-/* Cyan / Save disket thick 3D glass button */
-.glass-3d-btn-cyan,
-.sp-save-disk-btn {
-  background: linear-gradient(
-    180deg,
-    #67f3ff 0%,
-    #06b6d4 52%,
-    #0c4f69 100%
-  );
-  border: 2.5px solid rgba(186, 250, 255, 0.92);
-  color: #04151c;
-  box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.52),
-    0 2px 4px rgba(0, 0, 0, 0.38),
-    0 0 14px rgba(6, 214, 240, 0.54),
-    inset 0 1px 1px rgba(255, 255, 255, 0.68),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
-  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms ease,
-    border-color 180ms ease;
-}
-
-.sp-save-disk-btn:active:not(:disabled),
-.glass-3d-btn-cyan:active:not(:disabled) {
-  transform: translateY(1.5px) scale(0.98);
-}
-
-/* Subtle 300ms silent save flash directly on the Save button frame (zero layout shift) */
+/* Subtle 300ms silent save flash using live --sp-active glow (zero layout shift) */
 .sp-save-flash {
-  border-color: #ffffff !important;
   box-shadow:
-    0 0 22px rgba(34, 211, 238, 0.95),
-    0 0 8px rgba(255, 255, 255, 0.9),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.32) !important;
-}
-
-.glass-3d-btn-danger {
-  background: linear-gradient(180deg, #fb7185 0%, #e11d48 52%, #7f1d1d 100%);
-  border: 2.5px solid rgba(255, 220, 225, 0.78);
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-  box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.52),
-    0 2px 4px rgba(0, 0, 0, 0.38),
-    inset 0 1px 1px rgba(255, 255, 255, 0.52),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.42);
-}
-
-.glass-3d-btn-danger:active:not(:disabled) {
-  transform: translateY(1.5px) scale(0.98);
+    0 0 18px var(--sp-active-glow),
+    0 0 8px rgba(255, 255, 255, 0.85),
+    0 5px 12px rgba(0, 0, 0, 0.45) !important;
+  filter: brightness(1.18);
 }
 
 .glass-3d-card {
@@ -561,23 +520,19 @@ select option {
     var(--sp-active) 54%,
     var(--sp-active-dark) 100%
   );
-  border: 2px solid var(--sp-active-border);
+  border: none !important;
   color: var(--sp-active-contrast);
   text-shadow: var(--sp-active-text-shadow);
   box-shadow:
-    0 4px 10px rgba(0, 0, 0, 0.45),
-    0 0 8px var(--sp-active-glow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.3);
+    0 4px 10px rgba(0, 0, 0, 0.42),
+    0 0 8px var(--sp-active-glow);
 }
 
 .glass-3d-icon-box {
-  border: 2.5px solid rgba(255, 255, 255, 0.55);
+  border: none !important;
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.52),
-    0 2px 4px rgba(0, 0, 0, 0.38),
-    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.36);
+    0 4px 10px rgba(0, 0, 0, 0.42),
+    0 2px 4px rgba(0, 0, 0, 0.28);
 }
 
 /* =================================================================
@@ -642,14 +597,21 @@ html[data-dimension="2d"] .glass-3d-topbar::before {
   content: none !important;
 }
 
-html[data-dimension="2d"] .glass-3d-btn {
+html[data-dimension="2d"] .glass-3d-btn,
+html[data-dimension="2d"] .sp-save-disk-btn,
+html[data-dimension="2d"] .glass-3d-btn-cyan,
+html[data-dimension="2d"] .glass-3d-btn-danger {
   background: var(--sp-passive);
-  border: 1px solid var(--sp-passive-border);
+  color: var(--sp-passive-contrast);
+  border: none !important;
   text-shadow: none;
   box-shadow: none;
 }
 
-html[data-dimension="2d"] .glass-3d-btn:active:not(:disabled) {
+html[data-dimension="2d"] .glass-3d-btn:active:not(:disabled),
+html[data-dimension="2d"] .sp-save-disk-btn:active:not(:disabled),
+html[data-dimension="2d"] .glass-3d-btn-cyan:active:not(:disabled),
+html[data-dimension="2d"] .glass-3d-btn-danger:active:not(:disabled) {
   transform: scale(0.97);
   box-shadow: none;
   opacity: 0.9;
@@ -657,35 +619,21 @@ html[data-dimension="2d"] .glass-3d-btn:active:not(:disabled) {
 
 html[data-dimension="2d"] .glass-3d-btn-active {
   background: var(--sp-active);
-  border: 1px solid transparent;
+  border: none !important;
   color: var(--sp-active-contrast);
-  text-shadow: none;
-  box-shadow: none;
-}
-
-html[data-dimension="2d"] .sp-save-disk-btn,
-html[data-dimension="2d"] .glass-3d-btn-cyan {
-  background: #06b6d4;
-  border: 1px solid transparent;
-  box-shadow: none;
-}
-
-html[data-dimension="2d"] .glass-3d-btn-danger {
-  background: #e11d48;
-  border: 1px solid transparent;
   text-shadow: none;
   box-shadow: none;
 }
 
 html[data-dimension="2d"] .glass-3d-pill-badge {
   background: var(--sp-active);
-  border: none;
+  border: none !important;
   text-shadow: none;
   box-shadow: none;
 }
 
 html[data-dimension="2d"] .glass-3d-icon-box {
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: none !important;
   box-shadow: none;
 }
 

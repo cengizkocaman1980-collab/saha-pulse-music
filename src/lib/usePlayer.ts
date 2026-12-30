@@ -17,6 +17,8 @@ export type RepeatMode = 'off' | 'all' | 'one';
 
 export type SleepTimerMode = { type: 'off' } | { type: 'minutes'; minutes: number } | { type: 'endOfTrack' };
 
+const TIME_UPDATE_THROTTLE_MS = 250;
+
 export function usePlayer(onTracksChanged: () => void) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const queueRef = useRef<Track[]>([]);
@@ -28,6 +30,7 @@ export function usePlayer(onTracksChanged: () => void) {
   const objectUrlRef = useRef<string | null>(null);
   const eqRef = useRef<Equalizer | null>(null);
   const pendingEqRef = useRef<EqSettings | null>(null);
+  const lastTimeEmitRef = useRef<number>(0);
 
   const sleepDeadlineRef = useRef<number | null>(null);
   const sleepEndOfTrackRef = useRef(false);
@@ -57,10 +60,24 @@ export function usePlayer(onTracksChanged: () => void) {
   const ensureEq = useCallback(() => {
     if (!eqRef.current) {
       eqRef.current = new Equalizer(getAudio());
-      eqRef.current.ensure();
     }
+    eqRef.current.ensure();
     return eqRef.current;
   }, [getAudio]);
+
+  const applyVolumeSmooth = useCallback(
+    (vol: number, isMuted: boolean) => {
+      const target = isMuted ? 0 : Math.max(0, Math.min(1, vol));
+      const eq = eqRef.current;
+      if (eq && eq.isReady()) {
+        eq.setMasterVolume(target, 0.015);
+      } else {
+        const audio = getAudio();
+        audio.volume = target;
+      }
+    },
+    [getAudio]
+  );
 
   const getAnalyser = useCallback(() => {
     return eqRef.current?.getAnalyser() ?? null;
@@ -77,7 +94,6 @@ export function usePlayer(onTracksChanged: () => void) {
 
       const record = await db.getBlob(track.id).catch(() => undefined);
       if (!record || !(record.audio instanceof Blob)) {
-        // blob missing (e.g. cleared storage) - skip to next track
         if (queue.length > 1) {
           await playIndex((index + 1) % queue.length);
         } else {
@@ -85,6 +101,18 @@ export function usePlayer(onTracksChanged: () => void) {
           setState((s) => ({ ...s, trackId: null, isPlaying: false }));
         }
         return;
+      }
+
+      const eq = ensureEq();
+      if (pendingEqRef.current) {
+        eq.apply(pendingEqRef.current);
+        pendingEqRef.current = null;
+      }
+      eq.resume();
+
+      const targetVol = mutedRef.current ? 0 : volumeRef.current;
+      if (eq.isReady()) {
+        eq.setMasterVolume(0, 0.008);
       }
 
       if (objectUrlRef.current) {
@@ -95,14 +123,12 @@ export function usePlayer(onTracksChanged: () => void) {
       objectUrlRef.current = url;
       audio.src = url;
 
-      audio.volume = mutedRef.current ? 0 : volumeRef.current;
-
-      const eq = ensureEq();
-      if (pendingEqRef.current) {
-        eq.apply(pendingEqRef.current);
-        pendingEqRef.current = null;
+      if (eq.isReady()) {
+        audio.volume = 1;
+        audio.muted = false;
+      } else {
+        audio.volume = targetVol;
       }
-      eq.resume();
 
       const artworkUrl = record.artwork ? URL.createObjectURL(record.artwork) : undefined;
 
@@ -111,28 +137,31 @@ export function usePlayer(onTracksChanged: () => void) {
           title: track.title,
           artist: track.artist || 'Bilinmeyen Sanatçı',
           album: track.album || 'Müzik Çalar',
-          artwork: artworkUrl && record.artwork
-            ? [{ src: artworkUrl, sizes: '512x512', type: record.artwork.type || 'image/jpeg' }]
-            : [],
+          artwork:
+            artworkUrl && record.artwork
+              ? [{ src: artworkUrl, sizes: '512x512', type: record.artwork.type || 'image/jpeg' }]
+              : [],
         });
         navigator.mediaSession.playbackState = 'playing';
       }
 
+      lastTimeEmitRef.current = 0;
       setState((s) => ({ ...s, trackId: track.id, currentTime: 0 }));
 
       try {
         await audio.play();
+        if (eq.isReady()) {
+          eq.setMasterVolume(targetVol, 0.02);
+        }
       } catch {
         // playback interrupted or blocked - state will follow events
       }
 
-      // update play stats + last played
       const updated: Track = { ...track, playCount: track.playCount + 1, lastPlayedAt: Date.now() };
       await db.putTrack(updated).catch(() => undefined);
       onTracksChanged();
 
       if (artworkUrl && 'mediaSession' in navigator) {
-        // keep the object url alive by embedding it; revoke on next load
         const prev = artworkUrl;
         setTimeout(() => URL.revokeObjectURL(prev), 60000);
       }
@@ -156,9 +185,23 @@ export function usePlayer(onTracksChanged: () => void) {
       }
       return;
     }
+    const eq = ensureEq();
+    eq.resume();
+    const targetVol = mutedRef.current ? 0 : volumeRef.current;
+
     if (audio.paused) {
-      ensureEq().resume();
+      if (eq.isReady()) {
+        eq.setMasterVolume(0, 0.006);
+      }
       await audio.play().catch(() => undefined);
+      if (eq.isReady()) {
+        eq.setMasterVolume(targetVol, 0.02);
+      }
+    } else if (eq.isReady()) {
+      // Smooth 20ms fade-out before pausing to avoid speaker click
+      eq.fadeToAndThen(0, 20, () => {
+        audio.pause();
+      });
     } else {
       audio.pause();
     }
@@ -181,10 +224,17 @@ export function usePlayer(onTracksChanged: () => void) {
         }
       }
       if (!userInitiated && repeatRef.current === 'off' && indexRef.current === queue.length - 1) {
-        // ended last track without repeat: stop
         const audio = getAudio();
-        audio.pause();
-        setState((s) => ({ ...s, isPlaying: false }));
+        const eq = eqRef.current;
+        if (eq && eq.isReady()) {
+          eq.fadeToAndThen(0, 20, () => {
+            audio.pause();
+            setState((s) => ({ ...s, isPlaying: false }));
+          });
+        } else {
+          audio.pause();
+          setState((s) => ({ ...s, isPlaying: false }));
+        }
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
         return;
       }
@@ -198,7 +248,16 @@ export function usePlayer(onTracksChanged: () => void) {
     if (queue.length === 0) return;
     const audio = getAudio();
     if (audio.currentTime > 3) {
-      audio.currentTime = 0;
+      const eq = eqRef.current;
+      if (eq && eq.isReady() && !audio.paused) {
+        const targetVol = mutedRef.current ? 0 : volumeRef.current;
+        eq.fadeToAndThen(0, 15, () => {
+          audio.currentTime = 0;
+          eq.setMasterVolume(targetVol, 0.018);
+        });
+      } else {
+        audio.currentTime = 0;
+      }
       return;
     }
     let idx = indexRef.current - 1;
@@ -209,9 +268,20 @@ export function usePlayer(onTracksChanged: () => void) {
   const seek = useCallback(
     (time: number) => {
       const audio = getAudio();
-      if (Number.isFinite(audio.duration)) {
-        audio.currentTime = Math.max(0, Math.min(time, audio.duration));
+      if (!Number.isFinite(audio.duration)) return;
+      const clamped = Math.max(0, Math.min(time, audio.duration));
+      const eq = eqRef.current;
+      if (eq && eq.isReady() && !audio.paused) {
+        const targetVol = mutedRef.current ? 0 : volumeRef.current;
+        eq.setMasterVolume(0, 0.006);
+        audio.currentTime = clamped;
+        window.setTimeout(() => {
+          eq.setMasterVolume(targetVol, 0.018);
+        }, 16);
+      } else {
+        audio.currentTime = clamped;
       }
+      setState((s) => ({ ...s, currentTime: clamped }));
     },
     [getAudio]
   );
@@ -220,19 +290,17 @@ export function usePlayer(onTracksChanged: () => void) {
     (value: number) => {
       volumeRef.current = Math.max(0, Math.min(1, value));
       mutedRef.current = false;
-      const audio = getAudio();
-      audio.volume = volumeRef.current;
+      applyVolumeSmooth(volumeRef.current, false);
       setState((s) => ({ ...s, volume: volumeRef.current, muted: false }));
     },
-    [getAudio]
+    [applyVolumeSmooth]
   );
 
   const toggleMute = useCallback(() => {
-    const audio = getAudio();
     mutedRef.current = !mutedRef.current;
-    audio.volume = mutedRef.current ? 0 : volumeRef.current;
+    applyVolumeSmooth(volumeRef.current, mutedRef.current);
     setState((s) => ({ ...s, muted: mutedRef.current }));
-  }, [getAudio]);
+  }, [applyVolumeSmooth]);
 
   const cycleRepeat = useCallback(() => {
     const order: RepeatMode[] = ['off', 'all', 'one'];
@@ -290,7 +358,12 @@ export function usePlayer(onTracksChanged: () => void) {
         if (remaining <= 0) {
           clearSleepTimer();
           const audio = getAudio();
-          audio.pause();
+          const eq = eqRef.current;
+          if (eq && eq.isReady()) {
+            eq.fadeToAndThen(0, 25, () => audio.pause());
+          } else {
+            audio.pause();
+          }
           if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
         } else {
           setSleepRemaining(remaining);
@@ -314,7 +387,16 @@ export function usePlayer(onTracksChanged: () => void) {
     const audio = getAudio();
 
     const onTime = () => {
-      setState((s) => ({ ...s, currentTime: audio.currentTime, duration: audio.duration || 0 }));
+      const now = performance.now();
+      if (now - lastTimeEmitRef.current < TIME_UPDATE_THROTTLE_MS) return;
+      lastTimeEmitRef.current = now;
+      const t = audio.currentTime;
+      const d = audio.duration || 0;
+      setState((s) =>
+        Math.abs(s.currentTime - t) < 0.08 && s.duration === d
+          ? s
+          : { ...s, currentTime: t, duration: d }
+      );
     };
     const onPlay = () => {
       setState((s) => ({ ...s, isPlaying: true }));

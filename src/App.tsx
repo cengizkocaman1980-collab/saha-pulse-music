@@ -1092,7 +1092,7 @@ export default function App() {
           role="status"
           aria-live="polite"
         >
-          <div className="glass-3d-btn glass-3d-btn-cyan flex items-center gap-2.5 rounded-full px-5 py-2.5 text-sm font-extrabold shadow-2xl">
+          <div className="glass-3d-btn flex items-center gap-2.5 rounded-full px-5 py-2.5 text-sm font-extrabold shadow-2xl">
             <RefreshCw size={16} className="animate-spin" />
             <span>Yeni sürüm yükleniyor...</span>
           </div>
@@ -1259,7 +1259,7 @@ export default function App() {
                     void deleteTrack(target);
                   }
                 }}
-                className="glass-3d-btn glass-3d-btn-danger flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold"
+                className="glass-3d-btn flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold"
               >
                 <Trash2 size={19} className="flex-shrink-0" />
                 <span>

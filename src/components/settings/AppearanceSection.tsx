@@ -18,6 +18,7 @@ import type {
   UploadedScreenThemeMeta,
 } from '../../lib/screenThemes';
 import SahaPulseLogo from '../SahaPulseLogo';
+import SaveCheckIcon from '../ui/SaveCheckIcon';
 import { spConfirm } from '../ui/SpDialog';
 import ColorTube from './ColorTube';
 import CustomThemesModal from './CustomThemesModal';
@@ -500,18 +501,13 @@ export default function AppearanceSection({
               <button
                 type="button"
                 onClick={handleSaveClick}
-                className={`sp-save-disk-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] ${
+                className={`glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] ${
                   saveFlash ? 'sp-save-flash' : ''
                 }`}
                 aria-label="Temayı kaydet"
                 title="Kaydet"
               >
-                <span
-                  aria-hidden="true"
-                  className="text-[20px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]"
-                >
-                  💾
-                </span>
+                <SaveCheckIcon size={18} />
               </button>
             </div>
           </div>
