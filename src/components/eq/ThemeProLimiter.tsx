@@ -404,7 +404,7 @@ export default function ThemeProLimiter({
               disabled={isLocked}
               onClick={() => onUpdate({ volumePercent: lvl.pct })}
               aria-pressed={active}
-              className={`glass-3d-btn flex h-[32px] flex-1 items-center justify-center rounded-full px-1 text-[10.5px] font-extrabold tabular-nums whitespace-nowrap ${
+              className={`glass-3d-btn sp-eq-dark-btn flex h-[32px] flex-1 items-center justify-center rounded-full px-1 text-[10.5px] font-extrabold tabular-nums whitespace-nowrap ${
                 active ? 'glass-3d-btn-active' : ''
               }`}
             >

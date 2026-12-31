@@ -233,13 +233,28 @@ export function getHighResRgb(position: number): RGB {
     return sampleAnchorList(JEWEL_DARK_ANCHORS, (p - 0.03) / (0.11 - 0.03));
   }
 
-  // Ultra-rich full spectrum: 11% - 80%
+  // Ultra-rich full spectrum: 11% - 80% (anchored cleanly through Zarif Altın #D4AF37 & Canlı Turkuaz #06B6D4)
   if (p < 0.8) {
     const u = (p - 0.11) / (0.8 - 0.11);
     const hue = u * 336;
     const sat = 0.9 + 0.08 * Math.sin(u * Math.PI * 4);
     const lig = 0.44 + 0.12 * Math.sin(u * Math.PI * 2 + 0.2);
-    const spec = hslToRgb(hue, sat, lig);
+    let spec = hslToRgb(hue, sat, lig);
+
+    // Smooth blend into Zarif Altın Sarısı (#D4AF37) near p = 0.205
+    const goldDist = Math.abs(p - 0.205) / 0.032;
+    if (goldDist < 1) {
+      const w = 1 - goldDist * goldDist * (3 - 2 * goldDist);
+      spec = mixRgb(spec, [212, 175, 55], w);
+    }
+
+    // Smooth blend into Canlı Turkuaz (#06B6D4) near p = 0.498
+    const turqDist = Math.abs(p - 0.498) / 0.035;
+    if (turqDist < 1) {
+      const w = 1 - turqDist * turqDist * (3 - 2 * turqDist);
+      spec = mixRgb(spec, [6, 182, 212], w);
+    }
+
     if (u < 0.03) {
       return mixRgb(JEWEL_DARK_ANCHORS[JEWEL_DARK_ANCHORS.length - 1].rgb, spec, u / 0.03);
     }

@@ -4,7 +4,9 @@ import {
   COLOR_STEPS,
   MENU_FONU_GRADIENT,
   TUBE_CHANNELS,
+  getHighResRgb,
   quantizePosition,
+  rgbToHex,
 } from '../../lib/theme';
 import type {
   CustomTheme,
@@ -19,8 +21,13 @@ import type {
 } from '../../lib/screenThemes';
 import SahaPulseLogo from '../SahaPulseLogo';
 import { spConfirm } from '../ui/SpDialog';
-import { useCamLevel } from '../../lib/camTest';
-import type { CamLevel } from '../../lib/camTest';
+import {
+  EQ_RING_SWATCHES,
+  deriveRingToneFromHex,
+  useCamLevel,
+  useEqRingColors,
+} from '../../lib/camTest';
+import type { CamLevel, EqRingSwatch } from '../../lib/camTest';
 import ColorTube from './ColorTube';
 import CustomThemesModal from './CustomThemesModal';
 
@@ -78,11 +85,96 @@ export default function AppearanceSection({
   const [saveFlash, setSaveFlash] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [camLevel, setCamLevel] = useCamLevel();
+  const [eqRingColors, setEqRingColors] = useEqRingColors();
+  const [ringMode, setRingMode] = useState<'none' | 'active' | 'passive'>('none');
+  const [ringTubePos, setRingTubePos] = useState<{ active: number; passive: number }>({
+    active: 0.498,
+    passive: 0.56,
+  });
   const menuTrackRef = useRef<HTMLDivElement>(null);
   const menuDraggingRef = useRef(false);
   const saveFlashTimerRef = useRef<number | null>(null);
   const holdTimeoutRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
+
+  const applyRingPos = useCallback(
+    (target: 'active' | 'passive', nextPos: number) => {
+      const q = quantizePosition(nextPos);
+      setRingTubePos((prev) => ({ ...prev, [target]: q }));
+      const hex = rgbToHex(getHighResRgb(q));
+      const tone = deriveRingToneFromHex(hex);
+      setEqRingColors({
+        ...eqRingColors,
+        [target]: tone,
+      });
+    },
+    [eqRingColors, setEqRingColors]
+  );
+
+  const handleTubeChange = useCallback(
+    (key: TubeChannelKey, pos: number) => {
+      if (ringMode === 'active') {
+        applyRingPos('active', pos);
+        return;
+      }
+      if (ringMode === 'passive') {
+        applyRingPos('passive', pos);
+        return;
+      }
+      onChangeChannel(key, pos);
+    },
+    [ringMode, applyRingPos, onChangeChannel]
+  );
+
+  const handleApplySwatch = useCallback(
+    (swatch: EqRingSwatch) => {
+      const tone = { main: swatch.main, glow: swatch.glow, shadow: swatch.shadow };
+      if (ringMode === 'active') {
+        setRingTubePos((prev) => ({ ...prev, active: swatch.tubePos }));
+        setEqRingColors({ ...eqRingColors, active: tone });
+        return;
+      }
+      if (ringMode === 'passive') {
+        setRingTubePos((prev) => ({ ...prev, passive: swatch.tubePos }));
+        setEqRingColors({ ...eqRingColors, passive: tone });
+        return;
+      }
+      if (
+        !settings.masterLocked &&
+        settings.unlockedChannel &&
+        settings.unlockedChannel !== 'menuBg'
+      ) {
+        onChangeChannel(settings.unlockedChannel, swatch.tubePos);
+      } else {
+        // Quick-preview active EQ ring if no tube is unlocked
+        setRingTubePos((prev) => ({ ...prev, active: swatch.tubePos }));
+        setEqRingColors({ ...eqRingColors, active: tone });
+      }
+    },
+    [
+      ringMode,
+      eqRingColors,
+      setEqRingColors,
+      settings.masterLocked,
+      settings.unlockedChannel,
+      onChangeChannel,
+    ]
+  );
+
+  const stepActiveOrRing = useCallback(
+    (delta: number) => {
+      if (ringMode === 'active') {
+        applyRingPos('active', ringTubePos.active + delta);
+        return;
+      }
+      if (ringMode === 'passive') {
+        applyRingPos('passive', ringTubePos.passive + delta);
+        return;
+      }
+      onStepActiveChannel(delta);
+    },
+    [ringMode, ringTubePos, applyRingPos, onStepActiveChannel]
+  );
 
   const stopHold = useCallback(() => {
     if (holdTimeoutRef.current != null) {
@@ -98,14 +190,14 @@ export default function AppearanceSection({
   const startHold = useCallback(
     (delta: number) => {
       stopHold();
-      onStepActiveChannel(delta);
+      stepActiveOrRing(delta);
       holdTimeoutRef.current = window.setTimeout(() => {
         holdIntervalRef.current = window.setInterval(() => {
-          onStepActiveChannel(delta);
+          stepActiveOrRing(delta);
         }, 55);
       }, 280);
     },
-    [onStepActiveChannel, stopHold]
+    [stepActiveOrRing, stopHold]
   );
 
   const openCustomModal = useCallback(() => {
@@ -123,10 +215,10 @@ export default function AppearanceSection({
 
   // Strict single active channel rule across all 7 channels (6 vertical + Müzik Player Ekranı)
   const menuUnlocked =
-    !settings.masterLocked && settings.unlockedChannel === 'menuBg';
+    !settings.masterLocked && settings.unlockedChannel === 'menuBg' && ringMode === 'none';
   const menuBlocked = !menuUnlocked;
   const hasUnlockedChannel =
-    !settings.masterLocked && settings.unlockedChannel !== null;
+    ringMode !== 'none' || (!settings.masterLocked && settings.unlockedChannel !== null);
 
   const updateMenuFromX = useCallback(
     (clientX: number) => {
@@ -405,16 +497,15 @@ export default function AppearanceSection({
                     setCamLevel(1);
                     onSetDimension('cam');
                   } else {
-                    const nextLevel: CamLevel =
-                      camLevel === 1 ? 2 : camLevel === 2 ? 3 : 1;
+                    const nextLevel = ((camLevel % 5) + 1) as CamLevel;
                     setCamLevel(nextLevel);
                   }
                 }}
                 aria-pressed={isCam}
                 title={
                   isCam
-                    ? `Cam kademe ${camLevel} (sonraki kademe için dokun)`
-                    : 'Cam modunu aç (Kademe 1)'
+                    ? `Cam seviye ${camLevel}/5 (sonraki seviye için dokun)`
+                    : 'Cam modunu aç (Seviye 1)'
                 }
                 className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] font-bold leading-none sm:h-[34px] sm:px-3 sm:text-[12px] ${
                   isCam ? 'glass-3d-btn-active' : ''
@@ -423,19 +514,19 @@ export default function AppearanceSection({
                 Cam
               </button>
 
-              {/* 3 non-clickable Cam intensity LED indicators (lit one-by-one left-to-right by Cam button) */}
+              {/* 5 round Cam intensity LED indicators (1 -> 2 -> 3 -> 4 -> 5, EQ dark glass controls) */}
               <div
-                className="ml-0.5 flex flex-shrink-0 items-center gap-[5px] sm:ml-1"
+                className="ml-0.5 flex flex-shrink-0 items-center gap-[3.5px] sm:gap-[4px]"
                 role="status"
-                aria-label={isCam ? `Cam kademe ${camLevel}` : 'Cam kapalı'}
+                aria-label={isCam ? `Cam seviye ${camLevel} / 5` : 'Cam kapalı'}
               >
-                {([1, 2, 3] as CamLevel[]).map((lvl) => {
-                  const lit = isCam && camLevel === lvl;
+                {([1, 2, 3, 4, 5] as CamLevel[]).map((lvl) => {
+                  const lit = isCam && lvl <= camLevel;
                   return (
                     <span
                       key={lvl}
                       aria-hidden="true"
-                      className={`sp-cam-led flex-shrink-0 transition-all ${
+                      className={`sp-cam-led sp-cam-led-5 flex-shrink-0 transition-all ${
                         lit ? 'sp-cam-led-active' : ''
                       }`}
                     />
@@ -446,18 +537,23 @@ export default function AppearanceSection({
           </div>
 
           {/* C + D) STRICT 6-COLUMN NON-OVERLAPPING LOCK SWITCH ROW + 6 TALL LIVE-COLORED GLASS TUBES */}
-          <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
+          <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-1.5 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
             {/* Strict 6-column CSS Grid for compact capsule lock switches — zero overlap even at 360px */}
             <div className="grid flex-shrink-0 grid-cols-6 items-center justify-items-center gap-[4px] sm:gap-2">
               {TUBE_CHANNELS.map((channel) => {
                 const active =
-                  !settings.masterLocked && settings.unlockedChannel === channel.key;
+                  ringMode !== 'none'
+                    ? channel.key === 'cerceve'
+                    : !settings.masterLocked && settings.unlockedChannel === channel.key;
                 return (
                   <button
                     key={channel.key}
                     type="button"
-                    onClick={() => onToggleSingleChannel(channel.key)}
-                    disabled={settings.masterLocked}
+                    onClick={() => {
+                      if (ringMode !== 'none') setRingMode('none');
+                      onToggleSingleChannel(channel.key);
+                    }}
+                    disabled={settings.masterLocked && ringMode === 'none'}
                     aria-label={`${channel.label} kanalı ${active ? 'açık' : 'kilitli'}`}
                     aria-pressed={active}
                     className={`relative box-border flex h-[22px] w-full max-w-[40px] items-center rounded-full p-[2px] transition-all active:scale-95 disabled:opacity-50 ${
@@ -477,17 +573,112 @@ export default function AppearanceSection({
 
             {/* 6 Tall Live-Colored Spectrum Tubes (stable keys + memoized callback) */}
             <div className="grid min-h-0 flex-1 grid-cols-6 gap-[4px] sm:gap-2">
-              {TUBE_CHANNELS.map((channel) => (
-                <ColorTube
-                  key={channel.key}
-                  channelKey={channel.key}
-                  label={channel.label}
-                  position={settings.channels[channel.key]}
-                  isUnlocked={settings.unlockedChannel === channel.key}
-                  masterLocked={settings.masterLocked}
-                  onChange={onChangeChannel}
-                />
-              ))}
+              {TUBE_CHANNELS.map((channel) => {
+                const isRingTargetTube = ringMode !== 'none' && channel.key === 'cerceve';
+                const pos = isRingTargetTube
+                  ? ringMode === 'active'
+                    ? ringTubePos.active
+                    : ringTubePos.passive
+                  : settings.channels[channel.key];
+                const unlocked =
+                  ringMode !== 'none'
+                    ? isRingTargetTube
+                    : settings.unlockedChannel === channel.key;
+                return (
+                  <ColorTube
+                    key={channel.key}
+                    channelKey={channel.key}
+                    label={
+                      isRingTargetTube
+                        ? ringMode === 'active'
+                          ? 'Aktif Ç.'
+                          : 'Pasif Ç.'
+                        : channel.label
+                    }
+                    position={pos}
+                    isUnlocked={unlocked}
+                    masterLocked={ringMode !== 'none' ? false : settings.masterLocked}
+                    onChange={handleTubeChange}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Compact EQ Frame Color Mode Switch (Aktif Çerçeve / Pasif Çerçeve) + Gold & Turquoise Swatches */}
+            <div className="flex flex-shrink-0 items-center justify-between gap-1 pt-0.5">
+              <div className="flex min-w-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRingMode((prev) => (prev === 'active' ? 'none' : 'active'))
+                  }
+                  aria-pressed={ringMode === 'active'}
+                  className={`glass-3d-btn flex h-[24px] items-center gap-1 rounded-full px-2 text-[9.5px] font-extrabold leading-none whitespace-nowrap ${
+                    ringMode === 'active' ? 'glass-3d-btn-active' : ''
+                  }`}
+                  title="Ekolayzer seçili tuş çerçeve rengini tüple ayarla"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 flex-shrink-0 rounded-full border border-white/70"
+                    style={{
+                      backgroundColor: eqRingColors.active.main,
+                      boxShadow: `0 0 5px ${eqRingColors.active.main}`,
+                    }}
+                  />
+                  <span>Aktif Çerçeve</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRingMode((prev) => (prev === 'passive' ? 'none' : 'passive'))
+                  }
+                  aria-pressed={ringMode === 'passive'}
+                  className={`glass-3d-btn flex h-[24px] items-center gap-1 rounded-full px-2 text-[9.5px] font-extrabold leading-none whitespace-nowrap ${
+                    ringMode === 'passive' ? 'glass-3d-btn-active' : ''
+                  }`}
+                  title="Ekolayzer pasif tuş çerçeve rengini tüple ayarla"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 flex-shrink-0 rounded-full border border-white/60"
+                    style={{
+                      backgroundColor:
+                        eqRingColors.passive?.main ?? (camLevel === 1 ? '#9ca3af' : '#2563eb'),
+                    }}
+                  />
+                  <span>Pasif Çerçeve</span>
+                </button>
+              </div>
+
+              {/* Quick Luminous Palette Swatches: Zarif Altın Sarısı (#D4AF37) & Canlı Turkuaz (#06B6D4) */}
+              <div className="flex flex-shrink-0 items-center gap-1">
+                {EQ_RING_SWATCHES.map((sw) => (
+                  <button
+                    key={sw.id}
+                    type="button"
+                    onClick={() => handleApplySwatch(sw)}
+                    aria-label={`${sw.label} (${sw.main})`}
+                    title={`${sw.label} (${sw.main})`}
+                    className="flex h-[22px] w-[22px] flex-shrink-0 items-center justify-center rounded-full border border-white/75 transition-transform active:scale-90"
+                    style={{
+                      background: `radial-gradient(circle at 32% 28%, ${sw.glow} 0%, ${sw.main} 62%, rgba(0,0,0,0.45) 100%)`,
+                      boxShadow: `0 0 7px ${sw.shadow}, inset 0 1px 1.5px rgba(255,255,255,0.75)`,
+                    }}
+                  />
+                ))}
+                {ringMode === 'passive' && eqRingColors.passive !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setEqRingColors({ ...eqRingColors, passive: null })}
+                    aria-label="Pasif çerçeveyi seviye varsayılanına döndür"
+                    title="Varsayılan pasif çerçeve"
+                    className="glass-3d-btn flex h-[22px] items-center justify-center rounded-full px-1.5 text-[9px] font-bold"
+                  >
+                    Oto
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -536,7 +727,7 @@ export default function AppearanceSection({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onStepActiveChannel(-1 / 160);
+                    stepActiveOrRing(-1 / 160);
                   }
                 }}
                 disabled={!hasUnlockedChannel}
@@ -560,7 +751,7 @@ export default function AppearanceSection({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onStepActiveChannel(1 / 160);
+                    stepActiveOrRing(1 / 160);
                   }
                 }}
                 disabled={!hasUnlockedChannel}

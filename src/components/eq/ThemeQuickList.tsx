@@ -480,7 +480,7 @@ export default function ThemeQuickList({
             disabled={isLocked}
             onClick={() => onUpdate({ limiter: !settings.limiter })}
             aria-pressed={settings.limiter}
-            className={`glass-3d-btn flex h-[34px] flex-shrink-0 items-center justify-center gap-1 rounded-full px-3 text-[11px] font-extrabold whitespace-nowrap ${
+            className={`glass-3d-btn sp-eq-dark-btn flex h-[34px] flex-shrink-0 items-center justify-center gap-1 rounded-full px-3 text-[11px] font-extrabold whitespace-nowrap ${
               settings.limiter ? 'glass-3d-btn-active' : ''
             }`}
           >

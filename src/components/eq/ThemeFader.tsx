@@ -91,7 +91,7 @@ export default function ThemeFader({ settings, isLocked, onUpdate }: ThemeFaderP
                   disabled={isLocked}
                   onClick={() => onUpdate({ volumePercent: lvl.pct })}
                   aria-pressed={active}
-                  className={`glass-3d-btn flex min-h-[34px] flex-1 items-center justify-center rounded-full px-2 text-[11.5px] font-extrabold tabular-nums ${
+                  className={`glass-3d-btn sp-eq-dark-btn flex min-h-[34px] flex-1 items-center justify-center rounded-full px-2 text-[11.5px] font-extrabold tabular-nums ${
                     active ? 'glass-3d-btn-active' : ''
                   }`}
                 >
@@ -210,7 +210,7 @@ export default function ThemeFader({ settings, isLocked, onUpdate }: ThemeFaderP
           disabled={isLocked}
           onClick={() => onUpdate({ limiter: !settings.limiter })}
           aria-pressed={settings.limiter}
-          className={`glass-3d-btn flex h-[32px] flex-shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-extrabold whitespace-nowrap ${
+          className={`glass-3d-btn sp-eq-dark-btn flex h-[32px] flex-shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-extrabold whitespace-nowrap ${
             settings.limiter ? 'glass-3d-btn-active' : ''
           }`}
         >

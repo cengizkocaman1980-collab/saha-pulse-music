@@ -1,26 +1,119 @@
 import { useEffect, useState } from 'react';
 
-export type CamLevel = 1 | 2 | 3;
+export type CamLevel = 1 | 2 | 3 | 4 | 5;
 
-export const CAM_LEVEL_MULTIPLIERS: Record<CamLevel, number> = {
-  1: 0.72,
-  2: 1.0,
-  3: 1.3,
+export interface EqRingTone {
+  main: string;
+  glow: string;
+  shadow: string;
+}
+
+export interface EqRingColors {
+  active: EqRingTone;
+  /** null means use the level's native passive bezel (silver on L1, deep blue on L2–L5) */
+  passive: EqRingTone | null;
+}
+
+export interface EqRingSwatch extends EqRingTone {
+  id: 'gold' | 'turquoise';
+  label: string;
+  tubePos: number;
+}
+
+export const EQ_RING_SWATCHES: EqRingSwatch[] = [
+  {
+    id: 'gold',
+    label: 'Altın',
+    main: '#D4AF37',
+    glow: '#FDE68A',
+    shadow: 'rgba(212, 175, 55, 0.35)',
+    tubePos: 0.205,
+  },
+  {
+    id: 'turquoise',
+    label: 'Turkuaz',
+    main: '#06B6D4',
+    glow: '#67E8F9',
+    shadow: 'rgba(6, 182, 212, 0.35)',
+    tubePos: 0.498,
+  },
+];
+
+export const DEFAULT_EQ_RING_COLORS: EqRingColors = {
+  active: {
+    main: '#06B6D4',
+    glow: '#67E8F9',
+    shadow: 'rgba(6, 182, 212, 0.35)',
+  },
+  passive: null,
 };
 
 const STORAGE_KEY = 'sp_music_cam_level';
 const CHANGE_EVENT = 'sp-cam-level-change';
+const RING_STORAGE_KEY = 'sp_music_eq_ring_colors';
+const RING_CHANGE_EVENT = 'sp-eq-ring-change';
 
 function normalizeLevel(raw: unknown): CamLevel {
   const n = Number(raw);
-  if (n === 1 || n === 2 || n === 3) return n;
+  if (n === 1 || n === 2 || n === 3 || n === 4 || n === 5) return n;
   return 2;
+}
+
+function hexToRgbTuple(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return [r, g, b];
+    }
+  }
+  return [6, 182, 212];
+}
+
+export function deriveRingToneFromHex(hex: string): EqRingTone {
+  const upper = hex.toUpperCase();
+  const preset = EQ_RING_SWATCHES.find((s) => s.main.toUpperCase() === upper);
+  if (preset) {
+    return { main: preset.main, glow: preset.glow, shadow: preset.shadow };
+  }
+  const [r, g, b] = hexToRgbTuple(hex);
+  const mix = (c: number) => Math.min(255, Math.round(c + (255 - c) * 0.52));
+  const toHex = (c: number) => c.toString(16).padStart(2, '0');
+  const glow = `#${toHex(mix(r))}${toHex(mix(g))}${toHex(mix(b))}`;
+  return {
+    main: hex,
+    glow,
+    shadow: `rgba(${r}, ${g}, ${b}, 0.35)`,
+  };
 }
 
 export function applyCamLevelToDocument(level: CamLevel): void {
   if (typeof document === 'undefined') return;
-  const mult = CAM_LEVEL_MULTIPLIERS[normalizeLevel(level)];
-  document.documentElement.style.setProperty('--sp-cam-lvl', String(mult));
+  const normalized = normalizeLevel(level);
+  const root = document.documentElement;
+  // Keep global --sp-cam-lvl steady (1) so 5-level Cam affects ONLY equalizer dark glass buttons
+  root.style.setProperty('--sp-cam-lvl', '1');
+  root.dataset.eqCamLevel = String(normalized);
+}
+
+export function applyEqRingColorsToDocument(colors: EqRingColors): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.style.setProperty('--eq-ring-active', colors.active.main);
+  root.style.setProperty('--eq-ring-active-glow', colors.active.glow);
+  root.style.setProperty('--eq-ring-active-shadow', colors.active.shadow);
+
+  if (colors.passive) {
+    root.style.setProperty('--eq-ring-passive', colors.passive.main);
+    root.style.setProperty('--eq-ring-passive-glow', colors.passive.glow);
+    root.style.setProperty('--eq-ring-passive-shadow', colors.passive.shadow);
+  } else {
+    root.style.removeProperty('--eq-ring-passive');
+    root.style.removeProperty('--eq-ring-passive-glow');
+    root.style.removeProperty('--eq-ring-passive-shadow');
+  }
 }
 
 export function loadCamLevel(): CamLevel {
@@ -43,6 +136,43 @@ export function saveCamLevel(level: CamLevel): void {
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent<CamLevel>(CHANGE_EVENT, { detail: normalized }));
+  }
+}
+
+function isValidTone(raw: unknown): raw is EqRingTone {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Partial<EqRingTone>;
+  return (
+    typeof obj.main === 'string' &&
+    obj.main.startsWith('#') &&
+    typeof obj.glow === 'string' &&
+    typeof obj.shadow === 'string'
+  );
+}
+
+export function loadEqRingColors(): EqRingColors {
+  try {
+    const raw = localStorage.getItem(RING_STORAGE_KEY);
+    if (!raw) return DEFAULT_EQ_RING_COLORS;
+    const parsed = JSON.parse(raw) as Partial<EqRingColors>;
+    return {
+      active: isValidTone(parsed.active) ? parsed.active : DEFAULT_EQ_RING_COLORS.active,
+      passive: parsed.passive === null ? null : isValidTone(parsed.passive) ? parsed.passive : null,
+    };
+  } catch {
+    return DEFAULT_EQ_RING_COLORS;
+  }
+}
+
+export function saveEqRingColors(colors: EqRingColors): void {
+  applyEqRingColorsToDocument(colors);
+  try {
+    localStorage.setItem(RING_STORAGE_KEY, JSON.stringify(colors));
+  } catch {
+    // ignore storage errors
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<EqRingColors>(RING_CHANGE_EVENT, { detail: colors }));
   }
 }
 
@@ -82,4 +212,41 @@ export function useCamLevel(): [CamLevel, (next: CamLevel) => void] {
   };
 
   return [level, update];
+}
+
+export function useEqRingColors(): [EqRingColors, (next: EqRingColors) => void] {
+  const [colors, setColors] = useState<EqRingColors>(() => loadEqRingColors());
+
+  useEffect(() => {
+    applyEqRingColorsToDocument(colors);
+  }, [colors]);
+
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const custom = e as CustomEvent<EqRingColors>;
+      const next = custom.detail ?? loadEqRingColors();
+      setColors(next);
+      applyEqRingColorsToDocument(next);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === RING_STORAGE_KEY) {
+        const next = loadEqRingColors();
+        setColors(next);
+        applyEqRingColorsToDocument(next);
+      }
+    };
+    window.addEventListener(RING_CHANGE_EVENT, onChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(RING_CHANGE_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const update = (next: EqRingColors) => {
+    setColors(next);
+    saveEqRingColors(next);
+  };
+
+  return [colors, update];
 }
