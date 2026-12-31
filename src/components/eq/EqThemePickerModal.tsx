@@ -50,7 +50,8 @@ export default function EqThemePickerModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/72 p-3 backdrop-blur-sm"
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/72 p-3 backdrop-blur-sm"
+      style={{ zIndex: 99999 }}
       role="dialog"
       aria-modal="true"
       aria-label="Ekolayzer Temaları"
@@ -83,7 +84,7 @@ export default function EqThemePickerModal({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-[20px]">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-[24px]">
           <div className="flex flex-col gap-2.5">
             {EQ_THEME_LIST.map((theme) => {
               const selected = activeTheme === theme.id;
@@ -96,7 +97,7 @@ export default function EqThemePickerModal({
                     onClose();
                   }}
                   aria-pressed={selected}
-                  className={`glass-3d-btn flex h-auto min-h-[66px] w-full flex-shrink-0 items-center gap-[12px] rounded-[20px] px-[14px] py-[10px] text-left ${
+                  className={`glass-3d-btn flex h-auto min-h-[54px] w-full flex-shrink-0 items-center gap-[12px] rounded-[20px] px-[14px] py-[8px] text-left ${
                     selected ? 'glass-3d-btn-active' : ''
                   }`}
                 >
@@ -111,13 +112,8 @@ export default function EqThemePickerModal({
                   >
                     <ThemeIcon id={theme.id} />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-visible">
-                    <span className="block whitespace-normal break-words text-[13px] font-extrabold leading-[1.25]">
-                      {theme.name}
-                    </span>
-                    <span className="block whitespace-normal break-words text-[11px] leading-[1.35] opacity-90">
-                      {theme.description}
-                    </span>
+                  <span className="min-w-0 flex-1 overflow-visible py-0.5 text-[14px] font-extrabold leading-[1.3]">
+                    {theme.name}
                   </span>
                   {selected && (
                     <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-white/25">
