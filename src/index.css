@@ -624,67 +624,59 @@ html[data-dimension="modern"] .sp-track-card-active {
 }
 
 /* =================================================================
-   NEW CAM MODE (data-dimension="cam"):
-   FOG-FREE, WIPED-CLEAN, CRYSTAL-CLEAR CONVEX EPOXY / PIANO GLASS
-     - Zero milky haze/fog over body color (pure vivid color / piano mirror black)
-     - Razor-sharp curved horizon upper glass dome (::before, edge-to-edge)
-     - Crisp blurred lower inner bulge light refraction (::after)
-     - Pure convex multi-layer box-shadow + border: none
+   CAM MODE (data-dimension="cam"):
+   REFERENCE EPOXY GLASS ("BUGÜN / TRANSFER" TEXTURE) — WHITE-SAFE!
+   Driven live by --sp-cam-lvl (1: 0.72, 2: 1.0, 3: 1.30)
    ================================================================= */
 
 html[data-dimension="cam"] .glass-3d-btn,
 html[data-dimension="cam"] .sp-save-disk-btn,
 html[data-dimension="cam"] .glass-3d-btn-cyan,
-html[data-dimension="cam"] .glass-3d-btn-danger {
-  background: linear-gradient(
-    180deg,
-    var(--sp-passive) 0%,
-    var(--sp-passive) 62%,
-    var(--sp-passive-cam-bottom) 100%
-  );
-  border: none !important;
+html[data-dimension="cam"] .glass-3d-btn-danger,
+html[data-dimension="cam"] .glass-3d-btn-active,
+html[data-dimension="cam"] .glass-3d-pill-badge,
+html[data-dimension="cam"] .glass-3d-icon-box {
+  position: relative;
   overflow: hidden;
-  text-shadow: var(--sp-passive-text-shadow);
+  isolation: isolate;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, calc(0.45 * var(--sp-cam-lvl, 1))) 0%,
+    rgba(255, 255, 255, 0.08) 44%,
+    rgba(15, 42, 68, calc(0.20 * var(--sp-cam-lvl, 1))) 82%,
+    rgba(15, 42, 68, calc(0.13 * var(--sp-cam-lvl, 1))) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.62) !important;
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.34),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-    0 4px 10px rgba(0, 0, 0, 0.42),
-    0 1px 2px rgba(0, 0, 0, 0.35);
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.34),
+    inset 0 2px 3px rgba(255, 255, 255, 0.88),
+    inset 0 -3px 6px rgba(15, 35, 58, calc(0.22 * var(--sp-cam-lvl, 1))),
+    0 4px 10px rgba(0, 0, 0, 0.22),
+    0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+html[data-dimension="cam"] .glass-3d-btn,
+html[data-dimension="cam"] .sp-save-disk-btn,
+html[data-dimension="cam"] .glass-3d-btn-cyan,
+html[data-dimension="cam"] .glass-3d-btn-danger {
+  background-color: var(--sp-passive);
+  text-shadow: var(--sp-passive-text-shadow);
 }
 
 html[data-dimension="cam"] .glass-3d-btn-active,
 html[data-dimension="cam"] .glass-3d-pill-badge {
-  background: linear-gradient(
-    180deg,
-    var(--sp-active) 0%,
-    var(--sp-active) 62%,
-    var(--sp-active-cam-bottom) 100%
-  );
-  border: none !important;
-  overflow: hidden;
+  background-color: var(--sp-active);
   text-shadow: var(--sp-active-text-shadow);
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.34),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-    0 4px 10px rgba(0, 0, 0, 0.42),
-    0 1px 2px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.34),
+    inset 0 2px 3px rgba(255, 255, 255, 0.88),
+    inset 0 -3px 6px rgba(15, 35, 58, calc(0.22 * var(--sp-cam-lvl, 1))),
+    0 4px 10px rgba(0, 0, 0, 0.22),
+    0 1px 2px rgba(0, 0, 0, 0.16),
     0 0 14px var(--sp-active-glow);
 }
 
-html[data-dimension="cam"] .glass-3d-icon-box {
-  border: none !important;
-  overflow: hidden;
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.34),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-    0 4px 10px rgba(0, 0, 0, 0.42),
-    0 1px 2px rgba(0, 0, 0, 0.35);
-}
-
-/* Razor-sharp curved horizon upper wet-glass dome (::before) — zero side seams on long Settings rows! */
+/* Upper convex white glass dome (slightly inset from edges, "Bugün / Transfer" style) */
 html[data-dimension="cam"] .glass-3d-btn::before,
 html[data-dimension="cam"] .glass-3d-btn-active::before,
 html[data-dimension="cam"] .glass-3d-btn-cyan::before,
@@ -692,30 +684,28 @@ html[data-dimension="cam"] .sp-save-disk-btn::before,
 html[data-dimension="cam"] .glass-3d-btn-danger::before,
 html[data-dimension="cam"] .glass-3d-icon-box::before,
 html[data-dimension="cam"] .glass-3d-pill-badge::before {
-  content: '';
+  content: "";
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 2px;
+  left: 4px;
+  right: 4px;
   bottom: auto;
-  height: 47%;
-  border-top-left-radius: inherit;
-  border-top-right-radius: inherit;
-  border-bottom-left-radius: 50% 22%;
-  border-bottom-right-radius: 50% 22%;
-  pointer-events: none;
-  z-index: 1;
-  opacity: 1;
+  height: 48%;
+  border-radius: inherit;
+  border-bottom-left-radius: 45% 24%;
+  border-bottom-right-radius: 45% 24%;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(255, 255, 255, 0.44) 52%,
-    rgba(255, 255, 255, 0.16) 96%,
-    rgba(255, 255, 255, 0) 100%
+    rgba(255, 255, 255, calc(0.88 * var(--sp-cam-lvl, 1))) 0%,
+    rgba(255, 255, 255, calc(0.40 * var(--sp-cam-lvl, 1))) 55%,
+    rgba(255, 255, 255, 0.0) 100%
   );
+  opacity: 1;
+  pointer-events: none;
+  z-index: 1;
 }
 
-/* Crisp lower convex bulge inner light reflection (::after) */
+/* Bottom inner horizontal glossy light capsule */
 html[data-dimension="cam"] .glass-3d-btn::after,
 html[data-dimension="cam"] .glass-3d-btn-active::after,
 html[data-dimension="cam"] .glass-3d-btn-cyan::after,
@@ -723,58 +713,66 @@ html[data-dimension="cam"] .sp-save-disk-btn::after,
 html[data-dimension="cam"] .glass-3d-btn-danger::after,
 html[data-dimension="cam"] .glass-3d-icon-box::after,
 html[data-dimension="cam"] .glass-3d-pill-badge::after {
-  content: '';
+  content: "";
   position: absolute;
   top: auto;
-  left: 10%;
-  right: 10%;
-  bottom: 2px;
-  height: 22%;
+  left: 12%;
+  right: 12%;
+  bottom: 3px;
+  width: auto;
+  height: 17%;
   border-radius: 999px;
-  pointer-events: none;
-  z-index: 1;
-  opacity: 1;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.4) 100%
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, calc(0.44 * var(--sp-cam-lvl, 1))) 100%
   );
-  filter: blur(0.8px);
+  filter: none;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 1;
 }
 
-/* Keep circular buttons completely smooth & notch-free along bottom arc */
+/* Keep text, icons, and inner controls cleanly above glass layers (preserve absolute overlays) */
+html[data-dimension="cam"] .glass-3d-btn > :not(.sp-select-overlay):not(.sp-btn-overlay):not(img),
+html[data-dimension="cam"] .glass-3d-btn-active > :not(.sp-select-overlay):not(.sp-btn-overlay):not(img),
+html[data-dimension="cam"] .sp-save-disk-btn > :not(.sp-select-overlay):not(.sp-btn-overlay):not(img),
+html[data-dimension="cam"] .glass-3d-btn-cyan > :not(.sp-select-overlay):not(.sp-btn-overlay):not(img),
+html[data-dimension="cam"] .glass-3d-btn-danger > :not(.sp-select-overlay):not(.sp-btn-overlay):not(img),
+html[data-dimension="cam"] .glass-3d-icon-box > :not(.sp-select-overlay):not(.sp-btn-overlay):not(img),
+html[data-dimension="cam"] .glass-3d-pill-badge > :not(.sp-select-overlay):not(.sp-btn-overlay):not(img) {
+  position: relative;
+  z-index: 2;
+}
+
+html[data-dimension="cam"] .glass-3d-btn > .sp-btn-overlay,
+html[data-dimension="cam"] .glass-3d-btn-active > .sp-btn-overlay {
+  z-index: 3;
+}
+
+/* Keep circular buttons smooth & notch-free */
 html[data-dimension="cam"] .glass-3d-btn.rounded-full::before,
 html[data-dimension="cam"] .glass-3d-btn-active.rounded-full::before,
 html[data-dimension="cam"] .glass-3d-icon-box.rounded-full::before,
 html[data-dimension="cam"] .glass-3d-pill-badge.rounded-full::before {
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: auto;
-  height: 47%;
+  top: 2px;
+  left: 4px;
+  right: 4px;
+  height: 48%;
   border-top-left-radius: 9999px;
   border-top-right-radius: 9999px;
-  border-bottom-left-radius: 50% 22%;
-  border-bottom-right-radius: 50% 22%;
+  border-bottom-left-radius: 45% 24%;
+  border-bottom-right-radius: 45% 24%;
 }
 
 html[data-dimension="cam"] .glass-3d-btn.rounded-full::after,
 html[data-dimension="cam"] .glass-3d-btn-active.rounded-full::after,
 html[data-dimension="cam"] .glass-3d-icon-box.rounded-full::after,
 html[data-dimension="cam"] .glass-3d-pill-badge.rounded-full::after {
-  top: auto;
   left: 18%;
   right: 18%;
   bottom: 3px;
-  width: auto;
-  height: 22%;
-  border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.4) 100%
-  );
-  filter: blur(0.8px);
+  height: 17%;
 }
 
 /* Subtle crisp gloss on structural cards & topbar in Cam mode without fogging text */
@@ -803,10 +801,9 @@ html[data-dimension="cam"] .sp-save-disk-btn:active:not(:disabled),
 html[data-dimension="cam"] .glass-3d-btn-active:active:not(:disabled) {
   transform: scale(0.97);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.72),
-    inset 0 2px 5px rgba(0, 0, 0, 0.36),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
-    0 2px 5px rgba(0, 0, 0, 0.44);
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.26),
+    inset 0 2px 5px rgba(15, 35, 58, 0.34),
+    0 2px 5px rgba(0, 0, 0, 0.24);
 }
 
 /* =================================================================
@@ -1416,147 +1413,39 @@ html[data-dimension="modern"] .sp-stage-bezel {
 }
 
 /* =================================================================
-   ISOLATED CAM TEST GEARS (1 - 2 - 3) — ONLY ON "DELİ ET BENİ" PLAY
+   3 COMPACT ROUND CAM LEVEL LED INDICATORS (○ ○ ○)
    ================================================================= */
-
-/* Ortak temel (live color tube preserved via background-color!) */
-.sp-cam-test-v1,
-.sp-cam-test-v2,
-.sp-cam-test-v3 {
-  position: relative !important;
-  overflow: hidden !important;
-  border: none !important;
-  isolation: isolate !important;
-  background-color: var(--sp-passive) !important;
-}
-
-.glass-3d-btn-active.sp-cam-test-v1,
-.glass-3d-btn-active.sp-cam-test-v2,
-.glass-3d-btn-active.sp-cam-test-v3 {
-  background-color: var(--sp-active) !important;
-}
-
-.sp-cam-test-v1 > svg,
-.sp-cam-test-v2 > svg,
-.sp-cam-test-v3 > svg {
-  position: relative !important;
-  z-index: 3 !important;
-}
-
-.sp-cam-test-v1::before,
-.sp-cam-test-v2::before,
-.sp-cam-test-v3::before,
-.sp-cam-test-v1::after,
-.sp-cam-test-v2::after,
-.sp-cam-test-v3::after {
-  filter: none !important;
-  opacity: 1 !important;
-}
-
-/* --- VİTES 1: İNCE PARLAK EPOKSİ --- */
-.sp-cam-test-v1 {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.14) 48%,
-    rgba(0, 0, 0, 0.14) 50%,
-    rgba(0, 0, 0, 0.06) 80%,
-    rgba(255, 255, 255, 0.38) 100%
-  ) !important;
+.sp-cam-led {
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--sp-console-inset-border);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(148, 163, 184, 0.28) 55%,
+    rgba(15, 23, 42, 0.35) 100%
+  );
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.20),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.08),
-    0 3px 6px rgba(0, 0, 0, 0.24) !important;
-}
-.sp-cam-test-v1::before {
-  content: "" !important;
-  position: absolute !important;
-  top: 2px !important; left: 3px !important; right: 3px !important; height: 46% !important;
-  border-radius: 9px 9px 50% 50% / 9px 9px 22% 22% !important;
-  background: linear-gradient(180deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.22) 100%) !important;
-  pointer-events: none !important; z-index: 1 !important;
-}
-.sp-cam-test-v1::after {
-  content: "" !important;
-  position: absolute !important;
-  left: 16% !important; right: 16% !important; bottom: 2px !important; height: 18% !important;
-  border-radius: 999px !important;
-  background: radial-gradient(ellipse at 50% 100%, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 75%) !important;
-  pointer-events: none !important; z-index: 1 !important;
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.55),
+    inset 0 -1.5px 2.5px rgba(0, 0, 0, 0.32),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
 }
 
-/* --- VİTES 2: DOLGUN DIŞ BÜKEY EPOKSİ DAMLA --- */
-.sp-cam-test-v2 {
-  background-image:
-    radial-gradient(120% 75% at 50% 108%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 52%),
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.78) 0%,
-      rgba(255, 255, 255, 0.22) 47%,
-      rgba(0, 0, 0, 0.25) 50%,
-      rgba(0, 0, 0, 0.14) 76%,
-      rgba(255, 255, 255, 0.58) 100%
-    ) !important;
+.sp-cam-led-active {
+  border-color: rgba(187, 247, 208, 0.95);
+  background: radial-gradient(
+    circle at 35% 30%,
+    #86efac 0%,
+    #22c55e 52%,
+    #15803d 100%
+  );
   box-shadow:
-    inset 0 2px 2px rgba(255, 255, 255, 1),
-    inset 0 -3px 5px rgba(0, 0, 0, 0.30),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.14),
-    0 6px 12px rgba(0, 0, 0, 0.32),
-    0 2px 3px rgba(0, 0, 0, 0.22) !important;
-}
-.sp-cam-test-v2::before {
-  content: "" !important;
-  position: absolute !important;
-  top: 2px !important; left: 4px !important; right: 4px !important; height: 45% !important;
-  border-radius: 10px 10px 55% 55% / 10px 10px 30% 30% !important;
-  background: linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.48) 60%, rgba(255,255,255,0.14) 100%) !important;
-  pointer-events: none !important; z-index: 1 !important;
-}
-.sp-cam-test-v2::after {
-  content: "" !important;
-  position: absolute !important;
-  left: 12% !important; right: 12% !important; bottom: 2px !important; height: 22% !important;
-  border-radius: 999px !important;
-  background: radial-gradient(ellipse at 50% 100%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 75%) !important;
-  pointer-events: none !important; z-index: 1 !important;
+    0 0 6px #22c55e,
+    0 0 10px rgba(34, 197, 94, 0.48),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.78);
 }
 
-/* --- VİTES 3: EKSTREM KRİSTAL / ISLAK AYNA BOMBE --- */
-.sp-cam-test-v3 {
-  background-image:
-    radial-gradient(110% 65% at 50% 105%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.28) 38%, rgba(255, 255, 255, 0) 60%),
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.94) 0%,
-      rgba(255, 255, 255, 0.30) 45%,
-      rgba(0, 0, 0, 0.38) 49%,
-      rgba(0, 0, 0, 0.24) 72%,
-      rgba(0, 0, 0, 0.06) 88%,
-      rgba(255, 255, 255, 0.75) 100%
-    ) !important;
-  box-shadow:
-    inset 0 2.5px 2px rgba(255, 255, 255, 1),
-    inset 0 -4px 7px rgba(0, 0, 0, 0.42),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.20),
-    0 8px 16px rgba(0, 0, 0, 0.40),
-    0 2px 4px rgba(0, 0, 0, 0.30) !important;
-}
-.sp-cam-test-v3::before {
-  content: "" !important;
-  position: absolute !important;
-  top: 2px !important; left: 4px !important; right: 4px !important; height: 44% !important;
-  border-radius: 10px 10px 60% 60% / 10px 10px 38% 38% !important;
-  background: linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(255,255,255,0.70) 55%, rgba(255,255,255,0.24) 100%) !important;
-  pointer-events: none !important; z-index: 1 !important;
-}
-.sp-cam-test-v3::after {
-  content: "" !important;
-  position: absolute !important;
-  left: 10% !important; right: 10% !important; bottom: 2px !important; height: 26% !important;
-  border-radius: 999px !important;
-  background: radial-gradient(ellipse at 50% 100%, rgba(255,255,255,1) 0%, rgba(255,255,255,0.48) 45%, rgba(255,255,255,0) 78%) !important;
-  pointer-events: none !important; z-index: 1 !important;
-}
 
 

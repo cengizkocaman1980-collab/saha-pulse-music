@@ -19,8 +19,8 @@ import type {
 } from '../../lib/screenThemes';
 import SahaPulseLogo from '../SahaPulseLogo';
 import { spConfirm } from '../ui/SpDialog';
-import { useCamTestLevel } from '../../lib/camTest';
-import type { CamTestLevel } from '../../lib/camTest';
+import { useCamLevel } from '../../lib/camTest';
+import type { CamLevel } from '../../lib/camTest';
 import ColorTube from './ColorTube';
 import CustomThemesModal from './CustomThemesModal';
 
@@ -73,7 +73,7 @@ export default function AppearanceSection({
 }: Props) {
   const [saveFlash, setSaveFlash] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
-  const [camTestLevel, setCamTestLevel] = useCamTestLevel();
+  const [camLevel, setCamLevel] = useCamLevel();
   const menuTrackRef = useRef<HTMLDivElement>(null);
   const menuDraggingRef = useRef(false);
   const saveFlashTimerRef = useRef<number | null>(null);
@@ -321,42 +321,43 @@ export default function AppearanceSection({
             </div>
           </div>
 
-          {/* B) SECOND ROW: [Left: Bigger 3D 🔒 / 🔓 emoji toggle]   [Right: Compact Modern | Mat | Cam] */}
-          <div className="flex flex-shrink-0 items-center justify-between gap-1.5">
-            {/* Larger Lock Emoji Button (centered, unclipped) */}
+          {/* B) SINGLE CONTROL ROW: [🔒]  [Modern] [Mat] [Cam]  [○ ○ ○] — NEVER adds a row above the 6 color tubes */}
+          <div className="flex flex-shrink-0 items-center justify-between gap-1 sm:gap-1.5">
+            {/* Refined Lock Emoji Button */}
             <button
               type="button"
               onClick={onToggleMasterLock}
               aria-pressed={settings.masterLocked}
               aria-label={settings.masterLocked ? 'Kilit kapalı' : 'Kilit açık'}
               title={settings.masterLocked ? 'Kilidi aç' : 'Kilitle'}
-              className="glass-3d-btn flex h-[38px] w-[46px] flex-shrink-0 items-center justify-center rounded-xl leading-none"
+              className="glass-3d-btn flex h-[34px] w-[38px] flex-shrink-0 items-center justify-center rounded-xl leading-none sm:w-[40px]"
               style={
                 settings.masterLocked
                   ? {
-                      background:
+                      backgroundColor: '#16a34a',
+                      backgroundImage:
                         'linear-gradient(180deg, #4ade80 0%, #16a34a 52%, #0f5c2a 100%)',
                       boxShadow:
-                        '0 0 14px rgba(34, 197, 94, 0.68), 0 5px 12px rgba(0, 0, 0, 0.46)',
+                        '0 0 12px rgba(34, 197, 94, 0.65), 0 4px 10px rgba(0, 0, 0, 0.42)',
                     }
                   : undefined
               }
             >
               <span
                 aria-hidden="true"
-                className="text-[22px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.42)] sm:text-[24px]"
+                className="text-[16px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)] sm:text-[18px]"
               >
                 {settings.masterLocked ? '🔒' : '🔓'}
               </span>
             </button>
 
-            {/* Right: 3 independent button modes (Modern | Mat | Cam) fitting 360px cleanly in ONE row */}
+            {/* Right: [Modern] [Mat] [Cam] + 3 small round LED cam level dots on the EXACT same row */}
             <div className="flex min-w-0 flex-shrink-0 items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
                 onClick={() => onSetDimension('modern')}
                 aria-pressed={isModern}
-                className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold leading-none sm:px-3 sm:text-[12px] ${
+                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] font-bold leading-none sm:h-[34px] sm:px-3 sm:text-[12px] ${
                   isModern ? 'glass-3d-btn-active' : ''
                 }`}
               >
@@ -366,7 +367,7 @@ export default function AppearanceSection({
                 type="button"
                 onClick={() => onSetDimension('mat')}
                 aria-pressed={isMat}
-                className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold leading-none sm:px-3 sm:text-[12px] ${
+                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] font-bold leading-none sm:h-[34px] sm:px-3 sm:text-[12px] ${
                   isMat ? 'glass-3d-btn-active' : ''
                 }`}
               >
@@ -376,43 +377,45 @@ export default function AppearanceSection({
                 type="button"
                 onClick={() => onSetDimension('cam')}
                 aria-pressed={isCam}
-                className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-bold leading-none sm:px-3 sm:text-[12px] ${
+                className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] font-bold leading-none sm:h-[34px] sm:px-3 sm:text-[12px] ${
                   isCam ? 'glass-3d-btn-active' : ''
                 }`}
               >
                 Cam
               </button>
-            </div>
-          </div>
 
-          {/* Isolated Cam gloss test gear selector (1 | 2 | 3) aligned right beneath Cam */}
-          {isCam && (
-            <div className="flex flex-shrink-0 items-center justify-end">
+              {/* 3 compact round Cam intensity LED buttons (1: Hafif, 2: Standart Epoksi, 3: Yoğun Kristal) */}
               <div
-                className="flex items-center gap-1"
+                className="ml-0.5 flex flex-shrink-0 items-center gap-[5px] sm:ml-1"
                 role="group"
-                aria-label="Cam parlaklık vites testi"
+                aria-label="Cam parlaklık seviyesi"
               >
-                {([1, 2, 3] as CamTestLevel[]).map((lvl) => {
-                  const selected = camTestLevel === lvl;
+                {([
+                  { lvl: 1 as CamLevel, label: 'Hafif Cam' },
+                  { lvl: 2 as CamLevel, label: 'Standart Epoksi Cam' },
+                  { lvl: 3 as CamLevel, label: 'Yoğun Kristal Cam' },
+                ]).map(({ lvl, label }) => {
+                  const selected = isCam && camLevel === lvl;
                   return (
                     <button
                       key={lvl}
                       type="button"
-                      onClick={() => setCamTestLevel(lvl)}
+                      onClick={() => {
+                        setCamLevel(lvl);
+                        if (!isCam) onSetDimension('cam');
+                      }}
                       aria-pressed={selected}
-                      aria-label={`Cam vites ${lvl}`}
-                      className={`glass-3d-btn flex h-[27px] min-w-[30px] items-center justify-center rounded-full px-2 text-[11px] font-extrabold leading-none tabular-nums ${
-                        selected ? 'glass-3d-btn-active' : ''
-                      }`}
-                    >
-                      {lvl}
-                    </button>
+                      aria-label={`Cam seviye ${lvl}: ${label}`}
+                      title={`Seviye ${lvl}: ${label}`}
+                      className={`sp-cam-led flex-shrink-0 transition-all active:scale-90 ${
+                        selected ? 'sp-cam-led-active' : ''
+                      } ${!isCam ? 'opacity-50' : ''}`}
+                    />
                   );
                 })}
               </div>
             </div>
-          )}
+          </div>
 
           {/* C + D) STRICT 6-COLUMN NON-OVERLAPPING LOCK SWITCH ROW + 6 TALL LIVE-COLORED GLASS TUBES */}
           <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">

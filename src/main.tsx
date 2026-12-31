@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { applyCamLevelToDocument, loadCamLevel } from './lib/camTest';
 import {
   applyTypographyToDocument,
   loadThemeSettings,
@@ -9,6 +10,7 @@ import {
 } from './lib/theme';
 
 applyTypographyToDocument(loadTypographySettings(), loadThemeSettings());
+applyCamLevelToDocument(loadCamLevel());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
