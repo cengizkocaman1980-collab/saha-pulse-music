@@ -67,6 +67,7 @@ self.addEventListener('activate', (event) => {
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  base: './',
   plugins: [react(), autoVersionPlugin(BUILD_VERSION)],
   define: {
     __APP_VERSION__: JSON.stringify(BUILD_VERSION),
