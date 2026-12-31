@@ -717,7 +717,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 <div className="mt-3 flex w-full max-w-md items-center justify-between px-1">
                   <button
                     onClick={onToggleShuffle}
-                    className={`glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl ${
+                    className={`glass-3d-btn sp-aux-play-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl ${
                       shuffle ? 'glass-3d-btn-active' : ''
                     }`}
                     aria-label="Karıştır"
@@ -726,7 +726,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                   </button>
                   <button
                     onClick={onPrev}
-                    className="glass-3d-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full"
+                    className="glass-3d-btn sp-aux-play-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full"
                     aria-label="Önceki"
                   >
                     <SkipBack size={22} className="fill-current" />
@@ -744,14 +744,14 @@ export default function PlayerBar(props: PlayerBarProps) {
                   </button>
                   <button
                     onClick={onNext}
-                    className="glass-3d-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full"
+                    className="glass-3d-btn sp-aux-play-btn flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full"
                     aria-label="Sonraki"
                   >
                     <SkipForward size={22} className="fill-current" />
                   </button>
                   <button
                     onClick={onCycleRepeat}
-                    className={`glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl ${
+                    className={`glass-3d-btn sp-aux-play-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl ${
                       repeat !== 'off' ? 'glass-3d-btn-active' : ''
                     }`}
                     aria-label="Tekrar modu"
