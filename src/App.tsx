@@ -8,7 +8,6 @@ import {
   Music2,
   RefreshCw,
   Search,
-  Settings,
   Trash2,
   Upload,
   X,
@@ -119,6 +118,7 @@ export default function App() {
 
   const autoUpdate = useAutoUpdate();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const libraryScrollRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | null>(null);
   const themeSaveTimerRef = useRef<number | null>(null);
   const typoSaveTimerRef = useRef<number | null>(null);
@@ -406,6 +406,23 @@ export default function App() {
       return next;
     });
   }, [showThemeToast]);
+
+  const goHome = useCallback(() => {
+    setEqOpen(false);
+    setSleepOpen(false);
+    setSettingsOpen(false);
+    setPlayerOpen(false);
+    setTab('kutuphane');
+    setView({ kind: 'all' });
+    libraryScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openSettingsFromAnyScreen = useCallback(() => {
+    setEqOpen(false);
+    setSleepOpen(false);
+    setPlayerOpen(false);
+    setSettingsOpen(true);
+  }, []);
 
   const saveTheme = useCallback(() => {
     if (themeSaveTimerRef.current != null) {
@@ -860,27 +877,36 @@ export default function App() {
                 )}
               </div>
 
-              <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-shrink-0 items-center gap-1.5">
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="glass-3d-btn glass-3d-btn-active flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-extrabold disabled:opacity-50 sm:px-3.5 sm:text-sm"
+                  className="glass-3d-btn glass-3d-btn-active flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-extrabold disabled:opacity-50 sm:min-h-[36px] sm:px-3 sm:text-sm"
                 >
                   {uploading ? (
-                    <Music2 size={14} className="animate-spin" />
+                    <Music2 size={13} className="animate-spin" />
                   ) : (
-                    <Upload size={14} />
+                    <Upload size={13} />
                   )}
                   Müzik Ekle
                 </button>
                 <button
                   type="button"
+                  onClick={goHome}
+                  className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
+                  aria-label="Ana menü"
+                  title="Ana menü"
+                >
+                  <span aria-hidden="true">🏡</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="glass-3d-btn flex h-[40px] w-[40px] items-center justify-center rounded-full"
+                  className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
                   aria-label="Ayarlar"
                   title="Ayarlar"
                 >
-                  <Settings size={19} />
+                  <span aria-hidden="true">⚙️</span>
                 </button>
               </div>
             </div>
@@ -954,7 +980,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="flex-1 overflow-y-auto px-2 pb-[180px] sm:px-3">
+              <div ref={libraryScrollRef} className="flex-1 overflow-y-auto px-2 pb-[180px] sm:px-3">
                 {tracks.length === 0 ? (
                   <div className="flex flex-col items-center justify-center gap-4 px-6 pt-14 text-center">
                     <div className="glass-3d-card flex h-24 w-24 items-center justify-center rounded-3xl">
@@ -1012,6 +1038,7 @@ export default function App() {
               setTab('kutuphane');
             }}
             currentPlaylistId={view.kind === 'playlist' ? view.id : null}
+            onGoHome={goHome}
             onOpenSettings={() => setSettingsOpen(true)}
             onCycleTheme={cycleThemeFromLogo}
             themeLocked={themeSettings.masterLocked}
@@ -1054,6 +1081,8 @@ export default function App() {
         open={playerOpen}
         onClose={() => setPlayerOpen(false)}
         onOpenEqualizer={() => setEqOpen(true)}
+        onGoHome={goHome}
+        onOpenSettings={openSettingsFromAnyScreen}
         onOpenSleepTimer={() => setSleepOpen(true)}
         sleepActive={player.sleepRemaining != null || player.sleepEndOfTrack}
         floatingBarEnabled={floatingBarEnabled}
@@ -1075,12 +1104,16 @@ export default function App() {
       <EqualizerSheet
         open={eqOpen}
         onClose={() => setEqOpen(false)}
+        onGoHome={goHome}
+        onOpenSettings={openSettingsFromAnyScreen}
         onApply={(settings: EqSettings) => player.applyEq(settings)}
       />
 
       <SleepTimerSheet
         open={sleepOpen}
         onClose={() => setSleepOpen(false)}
+        onGoHome={goHome}
+        onOpenSettings={openSettingsFromAnyScreen}
         onSet={(value) => {
           const mode: SleepTimerMode =
             value === 'off'
@@ -1098,6 +1131,7 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+        onGoHome={goHome}
         themeSettings={themeSettings}
         customThemes={customThemes}
         activeScreenTheme={activeScreenTheme}

@@ -62,6 +62,8 @@ export interface PlayerBarProps {
   open: boolean;
   onClose: () => void;
   onOpenEqualizer: () => void;
+  onGoHome: () => void;
+  onOpenSettings: () => void;
   floatingBarEnabled: boolean;
   onToggleFloatingBar: () => void;
 }
@@ -136,6 +138,8 @@ export default function PlayerBar(props: PlayerBarProps) {
     open,
     onClose,
     onOpenEqualizer,
+    onGoHome,
+    onOpenSettings,
     onOpenSleepTimer,
     sleepActive,
     floatingBarEnabled,
@@ -500,33 +504,33 @@ export default function PlayerBar(props: PlayerBarProps) {
       {open && (
         <div className="sp-outer-frame fixed inset-0 z-50 flex flex-col">
           {/* Separate top header bar above the outer frame gap */}
-          <header className="glass-3d-topbar flex flex-shrink-0 items-center justify-between gap-2 px-3.5 py-2.5">
+          <header className="glass-3d-topbar flex flex-shrink-0 items-center justify-between gap-1 px-2.5 py-2">
             <button
               onClick={handleClosePlayer}
-              className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+              className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl"
               aria-label="Kapat"
             >
-              <ChevronDown size={22} />
+              <ChevronDown size={20} />
             </button>
 
             {/* Dual Stage Switcher: Kapak | Sözler */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setStageMode('cover')}
                 aria-pressed={stageMode === 'cover'}
-                className={`glass-3d-btn flex h-9 items-center gap-1 rounded-full px-3 text-xs font-extrabold whitespace-nowrap ${
+                className={`glass-3d-btn flex h-[30px] items-center gap-1 rounded-full px-2 text-[11px] font-extrabold whitespace-nowrap sm:px-2.5 sm:text-xs ${
                   stageMode === 'cover' ? 'glass-3d-btn-active' : ''
                 }`}
               >
-                <Disc3 size={13} />
+                <Disc3 size={12} />
                 <span>Kapak</span>
               </button>
               <button
                 type="button"
                 onClick={() => setStageMode('lyrics')}
                 aria-pressed={stageMode === 'lyrics'}
-                className={`glass-3d-btn flex h-9 items-center gap-1 rounded-full px-3 text-xs font-extrabold whitespace-nowrap ${
+                className={`glass-3d-btn flex h-[30px] items-center gap-1 rounded-full px-2 text-[11px] font-extrabold whitespace-nowrap sm:px-2.5 sm:text-xs ${
                   stageMode === 'lyrics' ? 'glass-3d-btn-active' : ''
                 }`}
               >
@@ -534,13 +538,31 @@ export default function PlayerBar(props: PlayerBarProps) {
               </button>
             </div>
 
-            <div className="flex flex-shrink-0 items-center gap-1.5">
+            <div className="flex flex-shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={onGoHome}
+                aria-label="Ana menü"
+                title="Ana menü"
+                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
+              >
+                <span aria-hidden="true">🏡</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                aria-label="Ayarlar"
+                title="Ayarlar"
+                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
+              >
+                <span aria-hidden="true">⚙️</span>
+              </button>
               <button
                 type="button"
                 onClick={enterFullscreen}
                 aria-label="Tam ekran"
                 title="Tam ekran"
-                className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl"
               >
                 <FullscreenEnterIcon />
               </button>
@@ -558,13 +580,13 @@ export default function PlayerBar(props: PlayerBarProps) {
                     ? 'Gezinen çubuk açık (kapatmak için dokun)'
                     : 'Gezinen çubuk kapalı (açmak için dokun)'
                 }
-                className={`glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${
+                className={`glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl ${
                   floatingBarEnabled ? 'glass-3d-btn-active' : ''
                 }`}
               >
                 <svg
                   viewBox="0 0 24 24"
-                  className="h-[19px] w-[19px]"
+                  className="h-[17px] w-[17px]"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.1"
@@ -760,7 +782,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                   <button
                     onClick={onOpenEqualizer}
                     className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
-                    aria-label="Ekolayzır"
+                    aria-label="Ekolayzer"
                   >
                     <Sliders size={17} />
                   </button>

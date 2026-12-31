@@ -9,6 +9,8 @@ interface Props {
   onSet: (minutes: number | 'endOfTrack' | 'off') => void;
   remainingSeconds: number | null;
   endOfTrack: boolean;
+  onGoHome: () => void;
+  onOpenSettings: () => void;
 }
 
 function formatRemaining(totalSeconds: number): string {
@@ -23,6 +25,8 @@ export default function SleepTimerSheet({
   onSet,
   remainingSeconds,
   endOfTrack,
+  onGoHome,
+  onOpenSettings,
 }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -50,6 +54,8 @@ export default function SleepTimerSheet({
           helpTitle="Uyku Zamanlayıcısı"
           helpText="Belirli bir süre seçerek veya çalan şarkının bitimini ayarlayarak müziği otomatik duraklatabilirsin. Süre dolduğunda oynatma durur; uygulama kapanmaz."
           roundedTop
+          onGoHome={onGoHome}
+          onOpenSettings={onOpenSettings}
         />
 
         <div className="p-5 pb-0">

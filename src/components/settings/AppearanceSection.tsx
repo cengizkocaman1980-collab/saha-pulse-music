@@ -46,6 +46,8 @@ interface Props {
   onSaveCustomTheme: (name: string) => void;
   onApplyCustomTheme: (theme: CustomTheme) => void;
   onDeleteCustomTheme: (id: string) => void;
+  onGoHome: () => void;
+  onOpenSettings: () => void;
 }
 
 export default function AppearanceSection({
@@ -70,6 +72,8 @@ export default function AppearanceSection({
   onSaveCustomTheme,
   onApplyCustomTheme,
   onDeleteCustomTheme,
+  onGoHome,
+  onOpenSettings,
 }: Props) {
   const [saveFlash, setSaveFlash] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
@@ -199,8 +203,8 @@ export default function AppearanceSection({
       {/* Outer frame (--sp-frame) + Inner live Fon canvas (--sp-bg) */}
       <div className="glass-3d-console-outer flex h-full min-h-0 flex-col rounded-[26px] p-1.5 sm:p-2">
         <div className="glass-3d-console-inner flex h-full min-h-0 flex-col gap-2 rounded-[20px] p-2 sm:gap-2.5 sm:p-3">
-          {/* A) TOP CONTROL BAR — ONLY 3 ITEMS: [Logo] [Stretched Müzik Player Ekranı tube + label] [Lock switch] */}
-          <div className="sp-console-inset flex flex-shrink-0 items-center gap-2.5 rounded-2xl px-2.5 py-2 sm:gap-3 sm:px-3">
+          {/* A) TOP CONTROL BAR — [Logo] [Stretched Müzik Player Ekranı tube + label] [Lock switch / 🏡 ⚙️] */}
+          <div className="sp-console-inset flex flex-shrink-0 items-center gap-2 rounded-2xl px-2.5 py-1.5 sm:gap-3 sm:px-3">
             {/* 1. Far Left: Live 3D Logo opens Müzik Player Ekranı Temaları & Renk Paletlerim */}
             <SahaPulseLogo
               onClick={openCustomModal}
@@ -209,7 +213,7 @@ export default function AppearanceSection({
             />
 
             {/* 2 & 3. Stretched Müzik Player Ekranı tube + switch aligned on exact same midline */}
-            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5">
+            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
               {/* Row 1, Col 1: Stretched horizontal rainbow Müzik Player Ekranı slider */}
               <div
                 ref={menuTrackRef}
@@ -287,23 +291,25 @@ export default function AppearanceSection({
               </div>
 
               {/* Row 1, Col 2: Compact Müzik Player Ekranı capsule toggle switch (textless) */}
-              <button
-                type="button"
-                onClick={() => onToggleSingleChannel('menuBg')}
-                disabled={settings.masterLocked}
-                aria-label={`Müzik Player Ekranı kanalı ${menuUnlocked ? 'açık' : 'kilitli'}`}
-                aria-pressed={menuUnlocked}
-                className={`relative box-border flex h-[22px] w-[40px] flex-shrink-0 items-center rounded-full p-[2px] transition-all active:scale-95 disabled:opacity-50 ${
-                  menuUnlocked ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
-                }`}
-              >
-                <span
-                  className="glass-3d-knob h-[14px] w-[14px] rounded-full transition-transform duration-150"
-                  style={{
-                    transform: menuUnlocked ? 'translateX(19px)' : 'translateX(0px)',
-                  }}
-                />
-              </button>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => onToggleSingleChannel('menuBg')}
+                  disabled={settings.masterLocked}
+                  aria-label={`Müzik Player Ekranı kanalı ${menuUnlocked ? 'açık' : 'kilitli'}`}
+                  aria-pressed={menuUnlocked}
+                  className={`relative box-border flex h-[22px] w-[40px] flex-shrink-0 items-center rounded-full p-[2px] transition-all active:scale-95 disabled:opacity-50 ${
+                    menuUnlocked ? 'glass-3d-toggle-neon' : 'glass-3d-toggle-off'
+                  }`}
+                >
+                  <span
+                    className="glass-3d-knob h-[14px] w-[14px] rounded-full transition-transform duration-150"
+                    style={{
+                      transform: menuUnlocked ? 'translateX(19px)' : 'translateX(0px)',
+                    }}
+                  />
+                </button>
+              </div>
 
               {/* Row 2, Col 1: Centered single-line "Müzik Player Ekranı" label */}
               <span
@@ -316,8 +322,27 @@ export default function AppearanceSection({
                 Müzik Player Ekranı
               </span>
 
-              {/* Row 2, Col 2: Empty spacer keeping Row 1 switch aligned with tube midline */}
-              <span aria-hidden="true" />
+              {/* Row 2, Col 2: Compact textless 🏡 + ⚙️ buttons (zero extra vertical row above color tubes) */}
+              <div className="flex flex-shrink-0 items-center justify-end gap-1">
+                <button
+                  type="button"
+                  onClick={onGoHome}
+                  className="glass-3d-btn flex h-[24px] w-[26px] flex-shrink-0 items-center justify-center rounded-lg text-[13px] leading-none"
+                  aria-label="Ana menü"
+                  title="Ana menü"
+                >
+                  <span aria-hidden="true">🏡</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="glass-3d-btn flex h-[24px] w-[26px] flex-shrink-0 items-center justify-center rounded-lg text-[13px] leading-none"
+                  aria-label="Ayarlar"
+                  title="Ayarlar"
+                >
+                  <span aria-hidden="true">⚙️</span>
+                </button>
+              </div>
             </div>
           </div>
 

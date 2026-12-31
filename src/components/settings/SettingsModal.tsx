@@ -37,6 +37,7 @@ export type SettingsViewId =
 interface Props {
   open: boolean;
   onClose: () => void;
+  onGoHome: () => void;
   themeSettings: ThemeSettings;
   customThemes: CustomTheme[];
   activeScreenTheme: ScreenThemeSelection;
@@ -77,7 +78,7 @@ interface Props {
 const HELP_MAP: Record<Exclude<SettingsViewId, 'appearance'>, { title: string; text: string }> = {
   menu: {
     title: 'Saha Music Ayarları',
-    text: 'Görünüm, yazı ayarları, ekolayzır, uyku zamanlayıcısı ve sürüm bilgilerine bu menüden ulaşabilirsin. Her alt ekranda sağ üstteki logoya dokunarak kısa bilgi kutusunu açıp kapatabilirsin.',
+    text: 'Görünüm, yazı ayarları, ekolayzer, uyku zamanlayıcısı ve sürüm bilgilerine bu menüden ulaşabilirsin. Her alt ekranda sağ üstteki logoya dokunarak kısa bilgi kutusunu açıp kapatabilirsin.',
   },
   general: {
     title: 'Genel',
@@ -89,7 +90,7 @@ const HELP_MAP: Record<Exclude<SettingsViewId, 'appearance'>, { title: string; t
   },
   about: {
     title: 'Saha Pulse Music Player',
-    text: 'İnternetsiz çalışan, 6+1 renk tüpü konsollu, 3 görünüm modlu ve 5 bantlı ekolayzıra sahip müzik çalar. Güncellemeleri Kontrol Et ile yeni sürümü denetleyebilirsin; şarkıların ve temaların korunur.',
+    text: 'İnternetsiz çalışan, 6+1 renk tüpü konsollu, 3 görünüm modlu ve 10/20/30 bantlı ekolayzera sahip müzik çalar. Güncellemeleri Kontrol Et ile yeni sürümü denetleyebilirsin; şarkıların ve temaların korunur.',
   },
 };
 
@@ -113,6 +114,7 @@ function shortVersion(ver: string): string {
 export default function SettingsModal({
   open,
   onClose,
+  onGoHome,
   themeSettings,
   customThemes,
   activeScreenTheme,
@@ -223,6 +225,8 @@ export default function SettingsModal({
           onSaveCustomTheme={onSaveCustomTheme}
           onApplyCustomTheme={onApplyCustomTheme}
           onDeleteCustomTheme={onDeleteCustomTheme}
+          onGoHome={onGoHome}
+          onOpenSettings={() => setView('menu')}
         />
       </div>
     );
@@ -268,6 +272,10 @@ export default function SettingsModal({
           helpTitle={activeHelp.title}
           helpText={activeHelp.text}
           roundedTop
+          onGoHome={onGoHome}
+          onOpenSettings={() => {
+            if (view !== 'menu') setView('menu');
+          }}
         />
 
         {/* Scrollable Body */}
@@ -377,11 +385,11 @@ export default function SettingsModal({
                 <span className="min-w-0 flex-1 overflow-hidden">
                   <span className="sp-fs-sm block truncate font-bold leading-snug">Ses</span>
                   <span className="block truncate text-[11px] leading-tight opacity-80">
-                    Ekolayzır ve ses
+                    Ekolayzer ve ses
                   </span>
                 </span>
                 <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none">
-                  5 Bant
+                  10–30
                 </span>
                 <ChevronRight size={18} className="flex-shrink-0 opacity-85" />
               </button>

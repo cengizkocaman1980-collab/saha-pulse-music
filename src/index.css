@@ -1447,5 +1447,30 @@ html[data-dimension="modern"] .sp-stage-bezel {
     inset 0 1px 1.5px rgba(255, 255, 255, 0.78);
 }
 
+/* Hidden horizontal scrollbar for EQ preset strip and 20/30-band slider container */
+.sp-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sp-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Fixed theme-independent GREEN power switch exclusively for Equalizer header */
+.sp-eq-switch-on {
+  background: linear-gradient(180deg, #4ade80 0%, #22c55e 58%, #15803d 100%);
+  border: 1px solid rgba(187, 247, 208, 0.85);
+  box-shadow:
+    0 0 10px rgba(34, 197, 94, 0.72),
+    inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+
+.sp-eq-switch-off {
+  background: linear-gradient(180deg, #334155 0%, #1e293b 62%, #0f172a 100%);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+
 
 

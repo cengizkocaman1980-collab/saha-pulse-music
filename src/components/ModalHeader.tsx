@@ -10,6 +10,8 @@ interface Props {
   helpTitle?: string;
   helpText: string;
   roundedTop?: boolean;
+  onGoHome?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export default function ModalHeader({
@@ -21,11 +23,13 @@ export default function ModalHeader({
   helpTitle,
   helpText,
   roundedTop = false,
+  onGoHome,
+  onOpenSettings,
 }: Props) {
   return (
     <div className="flex-shrink-0">
       <header
-        className={`glass-3d-topbar flex min-h-[66px] items-center justify-between gap-2 px-3 py-2 ${
+        className={`glass-3d-topbar flex min-h-[62px] items-center justify-between gap-1.5 px-2.5 py-2 ${
           roundedTop ? 'rounded-t-3xl' : ''
         }`}
       >
@@ -33,7 +37,7 @@ export default function ModalHeader({
         <button
           type="button"
           onClick={onBack}
-          className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl"
+          className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
           style={{ color: 'var(--sp-passive-contrast)' }}
           aria-label="Geri"
           title="Geri"
@@ -47,13 +51,41 @@ export default function ModalHeader({
           </svg>
         </button>
 
-        {/* Center: Title (zero ellipsis truncation) */}
+        {/* Center: Title */}
         <h2
-          className="min-w-0 flex-1 px-1 text-center text-[15px] font-extrabold leading-tight sm:text-[17px]"
+          className="min-w-0 flex-1 truncate px-0.5 text-center text-[14px] font-extrabold leading-tight sm:text-[16px]"
           style={{ color: 'var(--sp-frame-text)' }}
         >
           {title}
         </h2>
+
+        {/* Compact textless Home + Settings buttons */}
+        {(onGoHome || onOpenSettings) && (
+          <div className="flex flex-shrink-0 items-center gap-1">
+            {onGoHome && (
+              <button
+                type="button"
+                onClick={onGoHome}
+                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
+                aria-label="Ana menü"
+                title="Ana menü"
+              >
+                <span aria-hidden="true">🏡</span>
+              </button>
+            )}
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
+                aria-label="Ayarlar"
+                title="Ayarlar"
+              >
+                <span aria-hidden="true">⚙️</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Right: Exact 56×52px 3D Saha Pulse Logo (toggles contextual help) */}
         <SahaPulseLogo

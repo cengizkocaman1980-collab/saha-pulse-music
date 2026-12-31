@@ -1,4 +1,4 @@
-import { Music, Plus, Settings, Trash2, X } from 'lucide-react';
+import { Music, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import type { Playlist } from '../lib/db';
 import type { Track } from '../lib/db';
@@ -11,6 +11,7 @@ interface Props {
   onDelete: (id: string) => void;
   onOpen: (pl: Playlist) => void;
   currentPlaylistId: string | null;
+  onGoHome?: () => void;
   onOpenSettings?: () => void;
   onCycleTheme?: () => void;
   themeLocked?: boolean;
@@ -23,6 +24,7 @@ export default function PlaylistsScreen({
   onDelete,
   onOpen,
   currentPlaylistId,
+  onGoHome,
   onOpenSettings,
   onCycleTheme,
   themeLocked = false,
@@ -54,23 +56,34 @@ export default function PlaylistsScreen({
             Listeler
           </h1>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-shrink-0 items-center gap-1.5">
           <button
             onClick={() => setShowInput((v) => !v)}
-            className="glass-3d-btn glass-3d-btn-active flex h-[40px] w-[40px] items-center justify-center rounded-full"
+            className="glass-3d-btn glass-3d-btn-active flex h-[34px] w-[34px] items-center justify-center rounded-full"
             aria-label="Yeni liste"
           >
-            {showInput ? <X size={19} /> : <Plus size={19} />}
+            {showInput ? <X size={17} /> : <Plus size={17} />}
           </button>
+          {onGoHome && (
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
+              aria-label="Ana menü"
+              title="Ana menü"
+            >
+              <span aria-hidden="true">🏡</span>
+            </button>
+          )}
           {onOpenSettings && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="glass-3d-btn flex h-[40px] w-[40px] items-center justify-center rounded-full"
+              className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
               aria-label="Ayarlar"
               title="Ayarlar"
             >
-              <Settings size={19} />
+              <span aria-hidden="true">⚙️</span>
             </button>
           )}
         </div>
