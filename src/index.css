@@ -47,6 +47,8 @@
   --sp-surface-bottom: #060a10;
   --sp-surface-text: #f4f8ff;
   --sp-surface-muted: #b6c5d8;
+  --sp-active-card-text: #f4f8ff;
+  --sp-active-card-muted: #b6c5d8;
   --sp-track-bg: rgba(255, 255, 255, 0.18);
 
   /* Adaptive Appearance console recessed wells & unlock contrast (reacts live to --sp-bg) */
@@ -101,7 +103,7 @@
 }
 
 html {
-  font-size: calc(16px * var(--sp-font-scale, 1));
+  font-size: 16px;
   font-family: var(--sp-font-family);
 }
 
@@ -1320,3 +1322,96 @@ html[data-dimension="modern"] .sp-stage-bezel {
 .sp-tap-flash {
   animation: sp-tap-flash-fade 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* =================================================================
+   TEXT-ONLY FONT SCALING (keeps buttons, icons & layout size fixed)
+   ================================================================= */
+.sp-fs-xs {
+  font-size: calc(12px * var(--sp-font-scale, 1));
+}
+.sp-fs-sm {
+  font-size: calc(14px * var(--sp-font-scale, 1));
+}
+.sp-fs-base {
+  font-size: calc(15px * var(--sp-font-scale, 1));
+}
+.sp-fs-lg {
+  font-size: calc(18px * var(--sp-font-scale, 1));
+}
+.sp-fs-xl {
+  font-size: calc(20px * var(--sp-font-scale, 1));
+}
+.sp-fs-lyric {
+  font-size: calc(20px * var(--sp-font-scale, 1));
+}
+.sp-fs-lyric-fs {
+  font-size: calc(24px * var(--sp-font-scale, 1));
+}
+
+/* Soft vinyl/cover disc animation when track has no artwork */
+@keyframes sp-cover-disc-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sp-cover-disc {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.25) 0 18%, transparent 19%),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(255, 255, 255, 0.045) 1.5px,
+      rgba(0, 0, 0, 0.16) 2.5px,
+      rgba(0, 0, 0, 0.16) 4.5px
+    ),
+    radial-gradient(circle at 30% 25%, var(--sp-active-soft), transparent 62%),
+    linear-gradient(160deg, var(--sp-music-bg-top) 0%, var(--sp-music-bg) 52%, var(--sp-music-bg-bottom) 100%);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.52),
+    0 0 28px var(--sp-active-soft),
+    inset 0 2px 3px rgba(255, 255, 255, 0.24),
+    inset 0 -4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.sp-cover-disc-spinning {
+  animation: sp-cover-disc-spin 18s linear infinite;
+}
+
+.sp-lyrics-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 12%,
+    black 88%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 12%,
+    black 88%,
+    transparent 100%
+  );
+}
+.sp-lyrics-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.sp-lyric-line-active {
+  color: #ffffff;
+  text-shadow:
+    0 0 18px var(--sp-active-glow),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.sp-lyric-line-active-light {
+  color: #0b1220;
+  text-shadow: 0 0 14px var(--sp-active-soft);
+}
+

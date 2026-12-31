@@ -288,9 +288,9 @@ export default function SettingsModal({
                 >
                   <Globe size={20} strokeWidth={2.3} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold leading-snug">Genel</span>
-                  <span className="block text-[11px] leading-tight opacity-80">Dil</span>
+                <span className="min-w-0 flex-1 overflow-hidden">
+                  <span className="sp-fs-sm block truncate font-bold leading-snug">Genel</span>
+                  <span className="block truncate text-[11px] leading-tight opacity-80">Dil</span>
                 </span>
                 <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none">
                   TR
@@ -312,9 +312,9 @@ export default function SettingsModal({
                 >
                   <Palette size={20} strokeWidth={2.3} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold leading-snug">Görünüm</span>
-                  <span className="block text-[11px] leading-tight opacity-80">Renk</span>
+                <span className="min-w-0 flex-1 overflow-hidden">
+                  <span className="sp-fs-sm block truncate font-bold leading-snug">Görünüm</span>
+                  <span className="block truncate text-[11px] leading-tight opacity-80">Renk</span>
                 </span>
                 <span className="flex flex-shrink-0 items-center gap-1" aria-label="Aktif renk paleti">
                   {paletteDots.map((hex, i) => (
@@ -345,9 +345,9 @@ export default function SettingsModal({
                 >
                   <Type size={20} strokeWidth={2.4} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold leading-snug">Yazı Ayarları</span>
-                  <span className="block whitespace-nowrap text-[10.5px] leading-tight opacity-85">
+                <span className="min-w-0 flex-1 overflow-hidden">
+                  <span className="sp-fs-sm block truncate font-bold leading-snug">Yazı Ayarları</span>
+                  <span className="block truncate whitespace-nowrap text-[10.5px] leading-tight opacity-85">
                     Kontrast / Boyut / Tip
                   </span>
                 </span>
@@ -374,9 +374,9 @@ export default function SettingsModal({
                 >
                   <Sliders size={20} strokeWidth={2.3} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold leading-snug">Ses</span>
-                  <span className="block text-[11px] leading-tight opacity-80">
+                <span className="min-w-0 flex-1 overflow-hidden">
+                  <span className="sp-fs-sm block truncate font-bold leading-snug">Ses</span>
+                  <span className="block truncate text-[11px] leading-tight opacity-80">
                     Ekolayzır ve ses
                   </span>
                 </span>
@@ -403,11 +403,11 @@ export default function SettingsModal({
                 >
                   <Timer size={20} strokeWidth={2.3} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold leading-snug">
+                <span className="min-w-0 flex-1 overflow-hidden">
+                  <span className="sp-fs-sm block truncate font-bold leading-snug">
                     Uyku Zamanlayıcı
                   </span>
-                  <span className="block text-[11px] leading-tight opacity-80">
+                  <span className="block truncate text-[11px] leading-tight opacity-80">
                     Otomatik duraklatma
                   </span>
                 </span>

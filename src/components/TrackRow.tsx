@@ -95,24 +95,25 @@ export default function TrackRow({
             </div>
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-hidden">
           <p
-            className="text-sm font-bold leading-snug line-clamp-1"
+            className="sp-fs-sm truncate font-bold leading-snug"
             style={{
-              color: active ? 'var(--sp-active)' : 'var(--sp-surface-text)',
+              color: active ? 'var(--sp-active-card-text)' : 'var(--sp-surface-text)',
             }}
           >
             {track.title}
           </p>
           <p
-            className="text-xs leading-tight line-clamp-1"
-            style={{ color: 'var(--sp-surface-muted)' }}
+            className="sp-fs-xs truncate leading-tight"
+            style={{
+              color: active ? 'var(--sp-active-card-muted)' : 'var(--sp-surface-muted)',
+            }}
           >
             {subtitle ??
-              [track.artist || 'Bilinmeyen Sanatçı', track.album]
+              [track.artist, track.album, formatTime(track.duration)]
                 .filter(Boolean)
                 .join(' • ')}
-            {subtitle ? '' : ` • ${formatTime(track.duration)}`}
           </p>
         </div>
       </button>

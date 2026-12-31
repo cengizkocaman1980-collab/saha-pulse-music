@@ -26,7 +26,7 @@ import SpDialogHost, { spConfirm } from './components/ui/SpDialog';
 import type { Playlist, Track } from './lib/db';
 import { db } from './lib/db';
 import { formatTime } from './lib/format';
-import { parseId3, probeDuration } from './lib/id3';
+import { migrateTrackMeta, parseId3, probeDuration, resolveTrackMeta } from './lib/id3';
 import { usePlayer } from './lib/usePlayer';
 import type { EqSettings } from './lib/equalizer';
 import type { SleepTimerMode } from './lib/usePlayer';
@@ -529,11 +529,71 @@ export default function App() {
     });
   }, []);
 
+  const hasRunId3RecoveryRef = useRef(false);
+
   const loadTracks = useCallback(() => {
     void db.getTracks().then((list) => {
-      list.sort((a, b) => b.addedAt - a.addedAt);
-      setTracks(list);
-      refreshArtwork(list.filter((t) => t.hasArtwork).map((t) => t.id));
+      const migrated: Track[] = [];
+      const toPersist: Track[] = [];
+      for (const t of list) {
+        const { next, changed } = migrateTrackMeta(t);
+        migrated.push(next);
+        if (changed) toPersist.push(next);
+      }
+      if (toPersist.length > 0) {
+        for (const t of toPersist) {
+          void db.putTrack(t);
+        }
+      }
+      migrated.sort((a, b) => b.addedAt - a.addedAt);
+      setTracks(migrated);
+      refreshArtwork(migrated.filter((t) => t.hasArtwork).map((t) => t.id));
+
+      // One-time background recovery: re-read ID3v1/v2 & APIC artwork from blobs for tracks missing artist or artwork
+      if (!hasRunId3RecoveryRef.current) {
+        hasRunId3RecoveryRef.current = true;
+        const candidates = migrated.filter((t) => !t.artist || !t.hasArtwork);
+        if (candidates.length > 0) {
+          void (async () => {
+            let anyUpdated = false;
+            const recoveredArtIds: string[] = [];
+            for (const track of candidates) {
+              const rec = await db.getBlob(track.id);
+              if (!rec?.audio) continue;
+              const id3 = await parseId3(rec.audio);
+              const resolved = resolveTrackMeta(track.title, id3);
+              const nextTrack: Track = {
+                ...track,
+                title: id3.title ? resolved.title : track.title,
+                artist: track.artist || resolved.artist,
+                album: track.album || resolved.album,
+                hasArtwork: track.hasArtwork || Boolean(id3.artwork),
+              };
+              const trackChanged =
+                nextTrack.title !== track.title ||
+                nextTrack.artist !== track.artist ||
+                nextTrack.album !== track.album ||
+                nextTrack.hasArtwork !== track.hasArtwork;
+              if (id3.artwork && !rec.artwork) {
+                await db.putBlob({ ...rec, artwork: id3.artwork });
+                recoveredArtIds.push(track.id);
+              }
+              if (trackChanged) {
+                await db.putTrack(nextTrack);
+                anyUpdated = true;
+              }
+            }
+            if (anyUpdated) {
+              const refreshed = await db.getTracks();
+              refreshed.sort((a, b) => b.addedAt - a.addedAt);
+              setTracks(refreshed);
+              if (recoveredArtIds.length > 0) {
+                refreshArtwork(recoveredArtIds);
+              }
+            }
+          })();
+        }
+      }
     });
     void db.getPlaylists().then(setPlaylists);
   }, [refreshArtwork]);
@@ -567,22 +627,22 @@ export default function App() {
           continue;
         }
         const id = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
-        const cleanName = file.name.replace(/\.[^.]+$/, '');
         const meta = await parseId3(file);
+        const resolved = resolveTrackMeta(file.name, meta);
         const duration = await probeDuration(file);
 
         const track: Track = {
           id,
-          title: meta.title?.trim() || cleanName,
-          artist: meta.artist?.trim() || 'Bilinmeyen Sanatçı',
-          album: meta.album?.trim() || '',
+          title: resolved.title,
+          artist: resolved.artist,
+          album: resolved.album,
           duration,
           favorite: false,
           playCount: 0,
           lastPlayedAt: null,
           addedAt: Date.now(),
           mime: file.type || 'audio/mpeg',
-          hasArtwork: Boolean(meta.artwork),
+          hasArtwork: Boolean(resolved.artwork),
         };
         try {
           await db.putBlob({ id, audio: file, artwork: meta.artwork ?? null });
@@ -769,7 +829,7 @@ export default function App() {
                       </svg>
                     </button>
                     <h1
-                      className="text-base font-extrabold leading-tight sm:text-lg"
+                      className="sp-fs-lg truncate font-extrabold leading-tight"
                       style={{ color: 'var(--sp-frame-text)' }}
                     >
                       {screenTitle}
@@ -791,7 +851,7 @@ export default function App() {
                       }
                     />
                     <h1
-                      className="text-[16px] font-extrabold leading-tight sm:text-[18px]"
+                      className="sp-fs-lg truncate font-extrabold leading-tight"
                       style={{ color: 'var(--sp-frame-text)' }}
                     >
                       Kitaplık
@@ -885,11 +945,11 @@ export default function App() {
                   <button
                     key={chip.label}
                     onClick={chip.onClick}
-                    className={`glass-3d-btn min-h-[36px] whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold sm:px-4 ${
+                    className={`glass-3d-btn min-h-[36px] max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-3 py-1.5 font-bold sm:px-4 ${
                       chip.active ? 'glass-3d-btn-active' : ''
                     }`}
                   >
-                    {chip.label}
+                    <span className="sp-fs-xs">{chip.label}</span>
                   </button>
                 ))}
               </div>
@@ -1137,12 +1197,12 @@ export default function App() {
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`glass-3d-btn flex flex-1 items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-bold ${
+              className={`glass-3d-btn flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-2xl px-2 py-2.5 font-bold ${
                 active ? 'glass-3d-btn-active' : ''
               }`}
             >
-              <Icon size={18} />
-              {label}
+              <Icon size={18} className="flex-shrink-0" />
+              <span className="sp-fs-xs truncate">{label}</span>
             </button>
           );
         })}
@@ -1217,13 +1277,16 @@ export default function App() {
                 >
                   {activeMenuTrack.title}
                 </p>
-                <p
-                  className="mt-0.5 text-xs leading-tight line-clamp-1"
-                  style={{ color: 'var(--sp-surface-muted)' }}
-                >
-                  {activeMenuTrack.artist || 'Bilinmeyen Sanatçı'}
-                  {activeMenuTrack.album ? ` • ${activeMenuTrack.album}` : ''}
-                </p>
+                {(activeMenuTrack.artist || activeMenuTrack.album) && (
+                  <p
+                    className="sp-fs-xs mt-0.5 truncate leading-tight"
+                    style={{ color: 'var(--sp-surface-muted)' }}
+                  >
+                    {[activeMenuTrack.artist, activeMenuTrack.album]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </p>
+                )}
               </div>
               <button
                 type="button"

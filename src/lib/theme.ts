@@ -526,7 +526,7 @@ export function loadTypographySettings(): TypographySettings {
           : defaults.autoContrast,
       fontScale:
         typeof parsed.fontScale === 'number' && Number.isFinite(parsed.fontScale)
-          ? Math.round(clamp(parsed.fontScale, 80, 130))
+          ? Math.round(clamp(parsed.fontScale, 85, 125))
           : defaults.fontScale,
       fontWeight:
         typeof parsed.fontWeight === 'string' && VALID_WEIGHTS.has(parsed.fontWeight)
@@ -608,7 +608,7 @@ export function applyTypographyToDocument(
 ): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const scale = clamp(typography.fontScale, 80, 130) / 100;
+  const scale = clamp(typography.fontScale, 85, 125) / 100;
   root.style.setProperty('--sp-font-scale', scale.toFixed(3));
   root.style.setProperty('--sp-font-family', FONT_FAMILY_STACKS[typography.fontFamily]);
   root.style.setProperty(
@@ -716,7 +716,10 @@ export function applyThemeToDocument(
     bgLum > 0.55
       ? mixRgb(bgRgb, [0, 0, 0], 0.1)
       : mixRgb(bgRgb, [0, 0, 0], 0.32);
-  const surfaceContrast = contrastText(mixRgb(surfaceTopRgb, surfaceBottomRgb, 0.5), autoContrast);
+  const surfaceMidRgb = mixRgb(surfaceTopRgb, surfaceBottomRgb, 0.5);
+  const surfaceContrast = contrastText(surfaceMidRgb, autoContrast);
+  const activeCardBgRgb = mixRgb(surfaceMidRgb, activeRgb, 0.16);
+  const activeCardContrast = contrastText(activeCardBgRgb, true);
 
   // 5) M.Fonu (--sp-music-bg)
   const musicLum = relativeLuminance(musicBgRgb);
@@ -801,6 +804,8 @@ export function applyThemeToDocument(
   root.style.setProperty('--sp-surface-bottom', rgbToHex(surfaceBottomRgb));
   root.style.setProperty('--sp-surface-text', surfaceContrast.text);
   root.style.setProperty('--sp-surface-muted', surfaceContrast.muted);
+  root.style.setProperty('--sp-active-card-text', activeCardContrast.text);
+  root.style.setProperty('--sp-active-card-muted', activeCardContrast.muted);
   root.style.setProperty(
     '--sp-track-bg',
     bgIsLight ? 'rgba(15, 23, 42, 0.2)' : 'rgba(255, 255, 255, 0.18)'

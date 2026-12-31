@@ -135,7 +135,7 @@ export function usePlayer(onTracksChanged: () => void) {
       if ('mediaSession' in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
-          artist: track.artist || 'Bilinmeyen Sanatçı',
+          artist: track.artist || '',
           album: track.album || 'Müzik Çalar',
           artwork:
             artworkUrl && record.artwork

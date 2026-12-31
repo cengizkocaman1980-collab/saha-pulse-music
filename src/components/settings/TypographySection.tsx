@@ -20,7 +20,7 @@ const WEIGHT_OPTIONS: Array<{ id: FontWeightMode; label: string }> = [
 
 export default function TypographySection({ settings, onChange }: Props) {
   const stepScale = (delta: number) => {
-    const nextScale = Math.min(130, Math.max(80, settings.fontScale + delta));
+    const nextScale = Math.min(125, Math.max(85, settings.fontScale + delta));
     onChange({ ...settings, fontScale: nextScale });
   };
 
@@ -50,7 +50,7 @@ export default function TypographySection({ settings, onChange }: Props) {
             style={{ fontFamily: FONT_FAMILY_STACKS[settings.fontFamily] }}
           >
             <p
-              className="text-sm leading-snug"
+              className="sp-fs-sm truncate leading-snug"
               style={{
                 color: 'var(--sp-surface-text)',
                 fontWeight: settings.fontWeight === 'bold' ? 800 : 600,
@@ -59,7 +59,7 @@ export default function TypographySection({ settings, onChange }: Props) {
               Saha Rüzgarı (Gece Kaydı)
             </p>
             <p
-              className="mt-0.5 text-xs"
+              className="sp-fs-xs mt-0.5 truncate"
               style={{
                 color: 'var(--sp-surface-muted)',
                 fontWeight: settings.fontWeight === 'bold' ? 600 : 400,
@@ -111,7 +111,7 @@ export default function TypographySection({ settings, onChange }: Props) {
           <button
             type="button"
             onClick={() => stepScale(-5)}
-            disabled={settings.fontScale <= 80}
+            disabled={settings.fontScale <= 85}
             className="glass-3d-btn flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-45"
             aria-label="Yazı boyutunu küçült"
           >
@@ -125,7 +125,7 @@ export default function TypographySection({ settings, onChange }: Props) {
           <button
             type="button"
             onClick={() => stepScale(5)}
-            disabled={settings.fontScale >= 130}
+            disabled={settings.fontScale >= 125}
             className="glass-3d-btn flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-45"
             aria-label="Yazı boyutunu büyüt"
           >
