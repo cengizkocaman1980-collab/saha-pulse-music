@@ -733,7 +733,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                   </button>
                   <button
                     onClick={onTogglePlay}
-                    className="glass-3d-btn glass-3d-btn-active flex h-[66px] w-[66px] flex-shrink-0 items-center justify-center rounded-full"
+                    className="glass-3d-btn glass-3d-btn-active sp-main-play-btn flex h-[66px] w-[66px] flex-shrink-0 items-center justify-center rounded-full"
                     aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
                   >
                     {isPlaying ? (
