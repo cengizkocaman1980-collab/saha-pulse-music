@@ -4,7 +4,6 @@ import {
   Heart,
   Pause,
   Play,
-  Plus,
   Repeat,
   Repeat1,
   Shuffle,
@@ -242,7 +241,6 @@ export default function PlayerBar(props: PlayerBarProps) {
   const progress = totalDur > 0 ? Math.min(100, (currentTime / totalDur) * 100) : 0;
   const volPct = (muted ? 0 : volume) * 100;
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
-  const hasLyrics = rawLyrics.trim().length > 0;
   const artistAlbumLine = [track.artist, track.album].filter(Boolean).join(' • ');
 
   // Visual priority for tube mode without artwork
@@ -465,19 +463,24 @@ export default function PlayerBar(props: PlayerBarProps) {
               />
             </span>
             <span
+              role="button"
+              tabIndex={0}
               onClick={(e) => {
                 e.stopPropagation();
-                onTogglePlay();
+                onNext();
               }}
-              className={`glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${
-                isPlaying ? 'glass-3d-btn-active' : ''
-              }`}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onNext();
+                }
+              }}
+              aria-label="Sonraki şarkı"
+              title="Sonraki şarkı"
+              className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full"
             >
-              {isPlaying ? (
-                <Pause size={18} className="fill-current" />
-              ) : (
-                <Play size={18} className="fill-current translate-x-[1px]" />
-              )}
+              <SkipForward size={17} className="fill-current" />
             </span>
           </button>
           <div className="h-1.5 w-full" style={{ backgroundColor: 'var(--sp-track-bg)' }}>
@@ -531,40 +534,51 @@ export default function PlayerBar(props: PlayerBarProps) {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleFloatingBar}
-              aria-pressed={floatingBarEnabled}
-              aria-label={
-                floatingBarEnabled
-                  ? 'Gezinen kontrol çubuğunu kapat'
-                  : 'Gezinen kontrol çubuğunu aç'
-              }
-              title={
-                floatingBarEnabled
-                  ? 'Gezinen çubuk açık (kapatmak için dokun)'
-                  : 'Gezinen çubuk kapalı (açmak için dokun)'
-              }
-              className={`glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${
-                floatingBarEnabled ? 'glass-3d-btn-active' : ''
-              }`}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="h-[19px] w-[19px]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            <div className="flex flex-shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={enterFullscreen}
+                aria-label="Tam ekran"
+                title="Tam ekran"
+                className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
               >
-                <rect x="2.5" y="7" width="19" height="10" rx="5" />
-                <circle cx="8" cy="12" r="1.4" fill="currentColor" stroke="none" />
-                <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
-                <circle cx="16" cy="12" r="1.4" fill="currentColor" stroke="none" />
-              </svg>
-            </button>
+                <FullscreenEnterIcon />
+              </button>
+              <button
+                type="button"
+                onClick={onToggleFloatingBar}
+                aria-pressed={floatingBarEnabled}
+                aria-label={
+                  floatingBarEnabled
+                    ? 'Gezinen kontrol çubuğunu kapat'
+                    : 'Gezinen kontrol çubuğunu aç'
+                }
+                title={
+                  floatingBarEnabled
+                    ? 'Gezinen çubuk açık (kapatmak için dokun)'
+                    : 'Gezinen çubuk kapalı (açmak için dokun)'
+                }
+                className={`glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${
+                  floatingBarEnabled ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-[19px] w-[19px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2.5" y="7" width="19" height="10" rx="5" />
+                  <circle cx="8" cy="12" r="1.4" fill="currentColor" stroke="none" />
+                  <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+                  <circle cx="16" cy="12" r="1.4" fill="currentColor" stroke="none" />
+                </svg>
+              </button>
+            </div>
           </header>
 
           {/* Visible 4-side outer frame padding (10-12px) around ONE single rounded main player card */}
@@ -612,34 +626,6 @@ export default function PlayerBar(props: PlayerBarProps) {
                   </div>
                 )}
 
-                {/* Discreet "+ Söz / .LRC Ekle" corner button when in Cover mode & no lyrics exist */}
-                {stageMode === 'cover' && !hasLyrics && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setLyricsEditorOpen(true);
-                    }}
-                    className="glass-3d-btn absolute bottom-[10px] left-[10px] z-10 flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold"
-                  >
-                    <Plus size={12} strokeWidth={2.8} />
-                    <span className="whitespace-nowrap">Söz / .LRC Ekle</span>
-                  </button>
-                )}
-
-                {/* Theme-matched bottom-right fullscreen trigger button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    enterFullscreen();
-                  }}
-                  aria-label="Tam ekran"
-                  title="Tam ekran"
-                  className="glass-3d-btn absolute bottom-[10px] right-[10px] z-10 flex h-9 w-9 items-center justify-center rounded-xl"
-                >
-                  <FullscreenEnterIcon />
-                </button>
               </div>
 
               {/* Lower half inside the SAME rounded main card (--sp-bg) */}

@@ -375,8 +375,22 @@ export default function AppearanceSection({
               </button>
               <button
                 type="button"
-                onClick={() => onSetDimension('cam')}
+                onClick={() => {
+                  if (!isCam) {
+                    setCamLevel(1);
+                    onSetDimension('cam');
+                  } else {
+                    const nextLevel: CamLevel =
+                      camLevel === 1 ? 2 : camLevel === 2 ? 3 : 1;
+                    setCamLevel(nextLevel);
+                  }
+                }}
                 aria-pressed={isCam}
+                title={
+                  isCam
+                    ? `Cam kademe ${camLevel} (sonraki kademe için dokun)`
+                    : 'Cam modunu aç (Kademe 1)'
+                }
                 className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] font-bold leading-none sm:h-[34px] sm:px-3 sm:text-[12px] ${
                   isCam ? 'glass-3d-btn-active' : ''
                 }`}
@@ -384,32 +398,21 @@ export default function AppearanceSection({
                 Cam
               </button>
 
-              {/* 3 compact round Cam intensity LED buttons (1: Hafif, 2: Standart Epoksi, 3: Yoğun Kristal) */}
+              {/* 3 non-clickable Cam intensity LED indicators (lit one-by-one left-to-right by Cam button) */}
               <div
                 className="ml-0.5 flex flex-shrink-0 items-center gap-[5px] sm:ml-1"
-                role="group"
-                aria-label="Cam parlaklık seviyesi"
+                role="status"
+                aria-label={isCam ? `Cam kademe ${camLevel}` : 'Cam kapalı'}
               >
-                {([
-                  { lvl: 1 as CamLevel, label: 'Hafif Cam' },
-                  { lvl: 2 as CamLevel, label: 'Standart Epoksi Cam' },
-                  { lvl: 3 as CamLevel, label: 'Yoğun Kristal Cam' },
-                ]).map(({ lvl, label }) => {
-                  const selected = isCam && camLevel === lvl;
+                {([1, 2, 3] as CamLevel[]).map((lvl) => {
+                  const lit = isCam && camLevel === lvl;
                   return (
-                    <button
+                    <span
                       key={lvl}
-                      type="button"
-                      onClick={() => {
-                        setCamLevel(lvl);
-                        if (!isCam) onSetDimension('cam');
-                      }}
-                      aria-pressed={selected}
-                      aria-label={`Cam seviye ${lvl}: ${label}`}
-                      title={`Seviye ${lvl}: ${label}`}
-                      className={`sp-cam-led flex-shrink-0 transition-all active:scale-90 ${
-                        selected ? 'sp-cam-led-active' : ''
-                      } ${!isCam ? 'opacity-50' : ''}`}
+                      aria-hidden="true"
+                      className={`sp-cam-led flex-shrink-0 transition-all ${
+                        lit ? 'sp-cam-led-active' : ''
+                      }`}
                     />
                   );
                 })}

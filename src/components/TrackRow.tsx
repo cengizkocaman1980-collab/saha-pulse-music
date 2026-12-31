@@ -1,4 +1,4 @@
-import { Heart, MoreVertical, Play } from 'lucide-react';
+import { Heart, MoreVertical, Pause, Play } from 'lucide-react';
 import type { Track } from '../lib/db';
 import { formatTime } from '../lib/format';
 
@@ -45,54 +45,10 @@ export default function TrackRow({
               alt=""
               className="h-full w-full rounded-xl object-cover"
             />
+          ) : active && playing ? (
+            <Pause size={16} className="fill-current" />
           ) : (
             <Play size={16} className="translate-x-[1px] fill-current" />
-          )}
-          {active && (
-            <div
-              className={`sp-btn-overlay flex items-center justify-center rounded-xl ${
-                artworkUrl ? 'bg-black/48' : 'bg-black/22'
-              }`}
-            >
-              {playing ? (
-                <div className="flex items-end gap-0.5">
-                  <span
-                    className="eq-bar h-2 w-0.5 animate-eq1"
-                    style={{
-                      backgroundColor: artworkUrl
-                        ? 'var(--sp-active-bright)'
-                        : 'var(--sp-active-contrast)',
-                    }}
-                  />
-                  <span
-                    className="eq-bar h-3 w-0.5 animate-eq2"
-                    style={{
-                      backgroundColor: artworkUrl
-                        ? 'var(--sp-active-bright)'
-                        : 'var(--sp-active-contrast)',
-                    }}
-                  />
-                  <span
-                    className="eq-bar h-1.5 w-0.5 animate-eq3"
-                    style={{
-                      backgroundColor: artworkUrl
-                        ? 'var(--sp-active-bright)'
-                        : 'var(--sp-active-contrast)',
-                    }}
-                  />
-                </div>
-              ) : (
-                <Play
-                  size={15}
-                  className="translate-x-[1px] fill-current"
-                  style={{
-                    color: artworkUrl
-                      ? 'var(--sp-active-bright)'
-                      : 'var(--sp-active-contrast)',
-                  }}
-                />
-              )}
-            </div>
           )}
         </div>
         <div className="min-w-0 flex-1 overflow-hidden">
