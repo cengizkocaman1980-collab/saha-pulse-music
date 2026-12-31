@@ -113,6 +113,7 @@ export default function App() {
   const [screenThemeUrls, setScreenThemeUrls] = useState<Record<string, string>>({});
   const [typography, setTypography] = useState<TypographySettings>(loadTypographySettings);
   const [floatingBarEnabled, setFloatingBarEnabled] = useState<boolean>(loadFloatingBarEnabled);
+  const [eqDataVersion, setEqDataVersion] = useState(0);
   const [themeToast, setThemeToast] = useState<{ text: string; locked: boolean } | null>(null);
   const [artworkUrls, setArtworkUrls] = useState<Record<string, string>>({});
 
@@ -892,15 +893,6 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={goHome}
-                  className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
-                  aria-label="Ana menü"
-                  title="Ana menü"
-                >
-                  <span aria-hidden="true">🏡</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => setSettingsOpen(true)}
                   className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
                   aria-label="Ayarlar"
@@ -1107,6 +1099,12 @@ export default function App() {
         onGoHome={goHome}
         onOpenSettings={openSettingsFromAnyScreen}
         onApply={(settings: EqSettings) => player.applyEq(settings)}
+        getAnalyser={player.getAnalyser}
+        getInputAnalyser={player.getInputAnalyser}
+        getStereoAnalysers={player.getStereoAnalysers}
+        getDynamicsReduction={player.getDynamicsReduction}
+        isPlaying={player.isPlaying}
+        externalVersion={eqDataVersion}
       />
 
       <SleepTimerSheet
@@ -1156,6 +1154,8 @@ export default function App() {
         onApplyCustomTheme={applyCustomTheme}
         onDeleteCustomTheme={deleteCustomTheme}
         onOpenEqualizer={() => setEqOpen(true)}
+        onApplyEqSettings={(settings: EqSettings) => player.applyEq(settings)}
+        onEqDataChanged={() => setEqDataVersion((v) => v + 1)}
         onOpenSleepTimer={() => setSleepOpen(true)}
         sleepRemaining={player.sleepRemaining}
         sleepEndOfTrack={player.sleepEndOfTrack}

@@ -74,7 +74,7 @@ export function LyricsView({
           className="glass-3d-btn glass-3d-btn-active flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
         >
           <Plus size={14} strokeWidth={2.8} />
-          <span>Söz / .LRC Ekle</span>
+          <span>Söz Ekle</span>
         </button>
       </div>
     );
@@ -145,7 +145,7 @@ export function LyricsView({
         type="button"
         onClick={onOpenEditor}
         aria-label="Sözleri düzenle"
-        title="Söz / .LRC Düzenle"
+        title="Sözleri Düzenle"
         className="glass-3d-btn absolute right-2.5 top-2.5 z-10 flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold"
       >
         <FileText size={12} />
@@ -198,7 +198,7 @@ export function LyricsEditorModal({
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Şarkı sözleri ve LRC düzenleyici"
+      aria-label="Sözleri düzenle"
       onClick={onClose}
     >
       <div
@@ -211,7 +211,7 @@ export function LyricsEditorModal({
               className="sp-fs-base truncate font-extrabold"
               style={{ color: 'var(--sp-surface-text)' }}
             >
-              Söz / .LRC Ekle
+              {initialLyrics.trim() ? 'Sözleri Düzenle' : 'Söz Ekle'}
             </h3>
             <p
               className="sp-fs-xs truncate"
@@ -244,13 +244,13 @@ export function LyricsEditorModal({
           className="glass-3d-btn mb-2.5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-2xl px-3 text-xs font-extrabold"
         >
           <Upload size={15} />
-          <span>Cihazdan .LRC / .TXT Dosyası Seç</span>
+          <span>Cihazdan Söz Dosyası Seç</span>
         </button>
 
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder={'[00:12.50] Zaman etiketli .LRC satırları...\nveya düz şarkı sözlerini buraya yapıştır'}
+          placeholder={'Şarkı sözlerini buraya yapıştırabilir\nveya cihazdan söz dosyası seçebilirsin'}
           className="glass-3d-inset min-h-[190px] w-full flex-1 resize-none rounded-2xl p-3 font-mono text-xs leading-relaxed outline-none focus:ring-2 focus:ring-[var(--sp-active)]"
           style={{ color: '#f4f8ff' }}
         />

@@ -1,73 +1,64 @@
 import {
-  ChevronDown,
   ChevronLeft,
-  ChevronUp,
   MoreVertical,
-  Pencil,
   RotateCcw,
-  Save,
-  Trash2,
-  X,
+  ShieldCheck,
+  Sparkles,
+  Volume2,
+  Waves,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import {
-  EQ_BAND_SPECS,
+  computeOrchestraBandGains,
+  createDefaultOrchestraLevels,
   EQ_PRESET_LIST,
+  getMaxVolumePercent,
   getPresetGains,
+  getReverbStageLabel,
   interpolateGains,
   loadCustomEqPresets,
   loadEqSettings,
+  loadEqTheme,
   saveCustomEqPresets,
+  saveEqTheme,
 } from '../lib/equalizer';
 import type {
   CustomEqPreset,
   EqBandCount,
   EqSettings,
   EqTabMode,
+  EqThemeId,
+  OrchestraInstrumentId,
 } from '../lib/equalizer';
-import { spAlert, spConfirm } from './ui/SpDialog';
+import EqSlidersRack from './eq/EqSlidersRack';
+import EqThemePickerModal from './eq/EqThemePickerModal';
+import RotaryKnob from './eq/RotaryKnob';
+import StereoVuMeter from './eq/StereoVuMeter';
+import ThemeFader from './eq/ThemeFader';
+import ThemeOrchestra from './eq/ThemeOrchestra';
+import ThemeProLimiter from './eq/ThemeProLimiter';
+import ThemeQuickList from './eq/ThemeQuickList';
+import SahaPulseLogo from './SahaPulseLogo';
+import { spAlert, spConfirm, spPrompt } from './ui/SpDialog';
 
-interface Props {
+interface EqualizerSheetProps {
   open: boolean;
   onClose: () => void;
   onGoHome: () => void;
   onOpenSettings: () => void;
   onApply: (settings: EqSettings) => void;
+  getAnalyser: () => AnalyserNode | null;
+  getInputAnalyser: () => AnalyserNode | null;
+  getStereoAnalysers: () => { left: AnalyserNode | null; right: AnalyserNode | null };
+  getDynamicsReduction: () => { limiterReduction: number; compressorReduction: number };
+  isPlaying: boolean;
+  externalVersion?: number;
 }
+
+type AmpFace = 'sliders' | 'amp';
 
 const BAND_COUNTS: EqBandCount[] = [10, 20, 30];
-const DB_MIN = -12;
-const DB_MAX = 12;
-
-function formatDbShort(val: number): string {
-  const rounded = Math.round(val * 10) / 10;
-  const display = Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
-  return rounded > 0 ? `+${display}` : display;
-}
-
-function gainToPercent(gain: number): number {
-  const clamped = Math.max(DB_MIN, Math.min(DB_MAX, gain));
-  return ((DB_MAX - clamped) / (DB_MAX - DB_MIN)) * 100;
-}
-
-function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
-  if (points.length === 0) return '';
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(points.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
-  }
-  return d;
-}
 
 export default function EqualizerSheet({
   open,
@@ -75,45 +66,32 @@ export default function EqualizerSheet({
   onGoHome,
   onOpenSettings,
   onApply,
-}: Props) {
-  const [settings, setSettings] = useState<EqSettings>(() => loadEqSettings());
-  const [customPresets, setCustomPresets] = useState<CustomEqPreset[]>(() =>
-    loadCustomEqPresets()
-  );
-  const [extraOpen, setExtraOpen] = useState(false);
+  getAnalyser,
+  getInputAnalyser,
+  getStereoAnalysers,
+  getDynamicsReduction,
+  isPlaying,
+  externalVersion = 0,
+}: EqualizerSheetProps) {
+  const [settings, setSettings] = useState<EqSettings>(loadEqSettings);
+  const [customPresets, setCustomPresets] = useState<CustomEqPreset[]>(loadCustomEqPresets);
+  const [eqTheme, setEqTheme] = useState<EqThemeId>(loadEqTheme);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [ampFace, setAmpFace] = useState<AmpFace>('amp');
+  const [menuPresetId, setMenuPresetId] = useState<string | null>(null);
 
-  // Save / Rename modal state
-  const [nameModal, setNameModal] = useState<{
-    mode: 'save' | 'rename';
-    presetId?: string;
-    initialName: string;
-  } | null>(null);
-  const [draftName, setDraftName] = useState('');
-
-  // Custom preset context menu state
-  const [menuPreset, setMenuPreset] = useState<CustomEqPreset | null>(null);
-
-  // Track vertical drag state so 20/30-band horizontal scrolling never alters sliders accidentally
-  const sliderTrackRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const tenBandStageRef = useRef<HTMLDivElement | null>(null);
-  const dragStateRef = useRef<{
-    pointerId: number;
-    index: number;
-    startX: number;
-    startY: number;
-    mode: 'pending' | 'vertical' | 'ignore' | 'curve';
-  } | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
+  const ampSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
+  // Sync whenever opened or updated externally (e.g. Ayarlar > Ses backup/ceiling/theme)
   useEffect(() => {
     if (open) {
       setSettings(loadEqSettings());
       setCustomPresets(loadCustomEqPresets());
-      setExtraOpen(false);
-      setMenuPreset(null);
-      setNameModal(null);
+      setEqTheme(loadEqTheme());
+      setMenuPresetId(null);
     }
-  }, [open]);
+  }, [open, externalVersion]);
 
   useEffect(() => {
     return () => {
@@ -131,29 +109,75 @@ export default function EqualizerSheet({
     [onApply]
   );
 
-  const specs = EQ_BAND_SPECS[settings.bandCount];
-  const isScrollableBands = settings.bandCount > 10;
-
-  // Smooth SVG curve coordinates (normalized 0..1000 x 0..100 viewBox)
-  const curvePath = useMemo(() => {
-    const count = settings.gains.length;
-    if (count === 0) return '';
-    const pts = settings.gains.map((g, i) => ({
-      x: ((i + 0.5) / count) * 1000,
-      y: gainToPercent(g),
-    }));
-    return buildSmoothPath(pts);
-  }, [settings.gains]);
-
-  const updateSingleGain = useCallback(
-    (index: number, rawGain: number) => {
-      const snapped = Math.max(DB_MIN, Math.min(DB_MAX, Math.round(rawGain)));
+  const updatePartial = useCallback(
+    (patch: Partial<EqSettings>, markDirty = false) => {
       setSettings((prev) => {
-        if (prev.gains[index] === snapped) return prev;
-        const nextGains = prev.gains.map((g, i) => (i === index ? snapped : g));
+        if (!prev.enabled) return prev; // STRICT FULL LOCK
         const next: EqSettings = {
           ...prev,
-          gains: nextGains,
+          ...patch,
+          isDirty: markDirty ? true : (patch.isDirty ?? prev.isDirty),
+        };
+        onApply(next);
+        return next;
+      });
+    },
+    [onApply]
+  );
+
+  const handleSelectTheme = (nextTheme: EqThemeId) => {
+    setEqTheme(nextTheme);
+    saveEqTheme(nextTheme);
+  };
+
+  const toggleEnabled = () => {
+    setSettings((prev) => {
+      const next: EqSettings = { ...prev, enabled: !prev.enabled };
+      onApply(next);
+      return next;
+    });
+    setMenuPresetId(null);
+  };
+
+  const handleResetFlat = () => {
+    if (!settings.enabled) return;
+    commit({
+      ...settings,
+      activePresetId: 'duz',
+      activeTab: 'presets',
+      isDirty: false,
+      gains: new Array(settings.bandCount).fill(0),
+      superBass: false,
+      orchestraLevels: createDefaultOrchestraLevels(),
+    });
+  };
+
+  const handleBandCountChange = (target: EqBandCount) => {
+    if (!settings.enabled || target === settings.bandCount) return;
+    const interpolated = interpolateGains(settings.gains, settings.bandCount, target);
+    commit({
+      ...settings,
+      bandCount: target,
+      gains: interpolated,
+    });
+  };
+
+  const handleTabChange = (tab: EqTabMode) => {
+    if (!settings.enabled) return;
+    commit({ ...settings, activeTab: tab });
+    setMenuPresetId(null);
+  };
+
+  const handleChangeGain = useCallback(
+    (index: number, db: number) => {
+      setSettings((prev) => {
+        if (!prev.enabled) return prev; // STRICT FULL LOCK
+        if (prev.gains[index] === db) return prev;
+        const gains = [...prev.gains];
+        gains[index] = db;
+        const next: EqSettings = {
+          ...prev,
+          gains,
           isDirty: true,
         };
         onApply(next);
@@ -163,176 +187,32 @@ export default function EqualizerSheet({
     [onApply]
   );
 
-  const gainFromClientY = (trackEl: HTMLDivElement, clientY: number): number => {
-    const rect = trackEl.getBoundingClientRect();
-    if (rect.height <= 0) return 0;
-    const pct = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-    return DB_MAX - pct * (DB_MAX - DB_MIN);
-  };
+  const handleChangeOrchestraInstrument = useCallback(
+    (id: OrchestraInstrumentId, db: number) => {
+      setSettings((prev) => {
+        if (!prev.enabled) return prev; // STRICT FULL LOCK
+        const clamped = Math.max(-6, Math.min(10, Math.round(db)));
+        const nextLevels = {
+          ...prev.orchestraLevels,
+          [id]: clamped,
+        };
+        const next: EqSettings = {
+          ...prev,
+          orchestraLevels: nextLevels,
+          gains: computeOrchestraBandGains(nextLevels, prev.bandCount),
+          isDirty: true,
+        };
+        onApply(next);
+        return next;
+      });
+    },
+    [onApply]
+  );
 
-  // Single-band vertical slider pointer handling
-  const handleBandPointerDown = (index: number, e: ReactPointerEvent<HTMLDivElement>) => {
+  const handleSelectBuiltInPreset = (presetId: string) => {
     if (!settings.enabled) return;
-    if (isScrollableBands) {
-      // Wait to confirm intentional vertical drag vs horizontal pan-x scrolling
-      dragStateRef.current = {
-        pointerId: e.pointerId,
-        index,
-        startX: e.clientX,
-        startY: e.clientY,
-        mode: 'pending',
-      };
-      return;
-    }
-    e.preventDefault();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-    dragStateRef.current = {
-      pointerId: e.pointerId,
-      index,
-      startX: e.clientX,
-      startY: e.clientY,
-      mode: 'vertical',
-    };
-    const trackEl = sliderTrackRefs.current[index];
-    if (trackEl) {
-      updateSingleGain(index, gainFromClientY(trackEl, e.clientY));
-    }
-  };
-
-  const handleBandPointerMove = (index: number, e: ReactPointerEvent<HTMLDivElement>) => {
-    const st = dragStateRef.current;
-    if (!st || st.pointerId !== e.pointerId || !settings.enabled) return;
-
-    if (st.mode === 'pending') {
-      const dx = Math.abs(e.clientX - st.startX);
-      const dy = Math.abs(e.clientY - st.startY);
-      if (dx < 5 && dy < 5) return;
-      if (dx > dy) {
-        st.mode = 'ignore';
-        return;
-      }
-      st.mode = 'vertical';
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-    }
-
-    if (st.mode === 'vertical') {
-      e.preventDefault();
-      const trackEl = sliderTrackRefs.current[index];
-      if (trackEl) {
-        updateSingleGain(index, gainFromClientY(trackEl, e.clientY));
-      }
-    }
-  };
-
-  const handleBandPointerEnd = (index: number, e: ReactPointerEvent<HTMLDivElement>) => {
-    const st = dragStateRef.current;
-    if (!st || st.pointerId !== e.pointerId) return;
-    if (isScrollableBands && st.mode === 'pending') {
-      // Deliberate stationary tap on a band track sets its value cleanly
-      const dx = Math.abs(e.clientX - st.startX);
-      const dy = Math.abs(e.clientY - st.startY);
-      if (dx < 6 && dy < 6) {
-        const trackEl = sliderTrackRefs.current[index];
-        if (trackEl) {
-          updateSingleGain(index, gainFromClientY(trackEl, e.clientY));
-        }
-      }
-    }
-    dragStateRef.current = null;
-  };
-
-  // Smooth curve drawing in 10-band mode
-  const handleStageCurveMove = (clientX: number, clientY: number) => {
-    const stageEl = tenBandStageRef.current;
-    if (!stageEl || settings.bandCount !== 10 || !settings.enabled) return;
-    const rect = stageEl.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const idx = Math.max(
-      0,
-      Math.min(9, Math.floor(((clientX - rect.left) / rect.width) * 10))
-    );
-    const trackEl = sliderTrackRefs.current[idx];
-    if (trackEl) {
-      updateSingleGain(idx, gainFromClientY(trackEl, clientY));
-    }
-  };
-
-  const handleStagePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!settings.enabled || isScrollableBands) return;
-    if (e.target !== e.currentTarget) return;
-    e.preventDefault();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-    dragStateRef.current = {
-      pointerId: e.pointerId,
-      index: -1,
-      startX: e.clientX,
-      startY: e.clientY,
-      mode: 'curve',
-    };
-    handleStageCurveMove(e.clientX, e.clientY);
-  };
-
-  const handleStagePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const st = dragStateRef.current;
-    if (!st || st.pointerId !== e.pointerId || st.mode !== 'curve') return;
-    e.preventDefault();
-    handleStageCurveMove(e.clientX, e.clientY);
-  };
-
-  const handleStagePointerEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const st = dragStateRef.current;
-    if (st && st.pointerId === e.pointerId && st.mode === 'curve') {
-      dragStateRef.current = null;
-    }
-  };
-
-  const toggleEnabled = () => {
-    commit({ ...settings, enabled: !settings.enabled });
-  };
-
-  const handleResetFlat = () => {
     commit({
       ...settings,
-      activeTab: 'presets',
-      activePresetId: 'duz',
-      isDirty: false,
-      gains: getPresetGains('duz', settings.bandCount),
-      preampDb: 0,
-      bassBoostDb: 0,
-    });
-  };
-
-  const handleSelectBandCount = (nextCount: EqBandCount) => {
-    if (nextCount === settings.bandCount) return;
-    const interpolated = interpolateGains(settings.gains, settings.bandCount, nextCount);
-    commit({
-      ...settings,
-      bandCount: nextCount,
-      gains: interpolated,
-    });
-  };
-
-  const handleSelectTab = (nextTab: EqTabMode) => {
-    if (nextTab === settings.activeTab) return;
-    commit({ ...settings, activeTab: nextTab });
-  };
-
-  const handleApplyBuiltInPreset = (presetId: string) => {
-    commit({
-      ...settings,
-      enabled: true,
       activeTab: 'presets',
       activePresetId: presetId,
       isDirty: false,
@@ -340,122 +220,200 @@ export default function EqualizerSheet({
     });
   };
 
-  const handleApplyCustomPreset = (preset: CustomEqPreset) => {
+  const handleSelectCustomPreset = (preset: CustomEqPreset) => {
+    if (!settings.enabled) return;
+    const maxPct = getMaxVolumePercent(settings.maxBoostDb);
     commit({
       ...settings,
-      enabled: true,
       activeTab: 'custom',
-      activePresetId: `custom:${preset.id}`,
-      isDirty: false,
+      activePresetId: preset.id,
       bandCount: preset.bandCount,
       gains: [...preset.gains],
-      preampDb: preset.preampDb ?? 0,
-      bassBoostDb: preset.bassBoostDb ?? 0,
+      bassBoost: preset.bassBoost,
+      virtualizer: preset.virtualizer,
+      volumePercent: Math.min(maxPct, preset.volumePercent),
+      reverb: preset.reverb,
+      surround3d: preset.surround3d,
+      trebleBoost: preset.trebleBoost,
+      balance: preset.balance,
+      crossfadeSec: preset.crossfadeSec,
+      limiter: preset.limiter,
+      superBass: preset.superBass ?? false,
+      compressorEnabled: preset.compressorEnabled ?? false,
+      compressorThreshold: preset.compressorThreshold ?? -12,
+      limiterThreshold: preset.limiterThreshold ?? -1.5,
+      orchestraLevels: preset.orchestraLevels
+        ? { ...createDefaultOrchestraLevels(), ...preset.orchestraLevels }
+        : createDefaultOrchestraLevels(),
+      isDirty: false,
     });
   };
 
-  const openSaveModal = () => {
-    setDraftName('');
-    setNameModal({ mode: 'save', initialName: '' });
-  };
-
-  const openRenameModal = (preset: CustomEqPreset) => {
-    setMenuPreset(null);
-    setDraftName(preset.name);
-    setNameModal({ mode: 'rename', presetId: preset.id, initialName: preset.name });
-  };
-
-  const handleSubmitNameModal = async () => {
-    if (!nameModal) return;
-    const trimmed = draftName.trim();
+  const handleSaveNewCustomPreset = async () => {
+    if (!settings.enabled) return;
+    const rawName = await spPrompt(
+      'Bu ekolayzer ve efekt ayarı için bir ad yaz:',
+      '',
+      'Özel Profil Kaydet',
+      'Örn: Kulaklık, Araba...'
+    );
+    if (!rawName) return;
+    const trimmed = rawName.trim();
     if (!trimmed) {
-      await spAlert('Lütfen geçerli bir profil adı gir.', 'Ad Gerekli');
+      await spAlert('Lütfen geçerli bir profil adı yaz.', 'Ad Gerekli');
       return;
     }
-
-    const lower = trimmed.toLocaleLowerCase('tr-TR');
     const duplicate = customPresets.find(
-      (p) =>
-        p.name.toLocaleLowerCase('tr-TR') === lower &&
-        (nameModal.mode === 'save' || p.id !== nameModal.presetId)
+      (p) => p.name.toLocaleLowerCase('tr') === trimmed.toLocaleLowerCase('tr')
     );
     if (duplicate) {
-      await spAlert(
-        `"${trimmed}" adında zaten kayıtlı bir profil var. Farklı bir ad seç.`,
-        'Aynı İsim Mevcut'
+      const overwrite = await spConfirm(
+        `"${duplicate.name}" adlı profil zaten var. Üzerine yazılsın mı?`,
+        'Aynı İsimde Profil',
+        'Üzerine Yaz'
       );
+      if (!overwrite) return;
+      const now = Date.now();
+      const updated = customPresets.map((p) =>
+        p.id === duplicate.id
+          ? {
+              ...p,
+              bandCount: settings.bandCount,
+              gains: [...settings.gains],
+              bassBoost: settings.bassBoost,
+              virtualizer: settings.virtualizer,
+              volumePercent: settings.volumePercent,
+              reverb: settings.reverb,
+              surround3d: settings.surround3d,
+              trebleBoost: settings.trebleBoost,
+              balance: settings.balance,
+              crossfadeSec: settings.crossfadeSec,
+              limiter: settings.limiter,
+              superBass: settings.superBass,
+              compressorEnabled: settings.compressorEnabled,
+              compressorThreshold: settings.compressorThreshold,
+              limiterThreshold: settings.limiterThreshold,
+              orchestraLevels: { ...settings.orchestraLevels },
+              updatedAt: now,
+            }
+          : p
+      );
+      setCustomPresets(updated);
+      saveCustomEqPresets(updated);
+      commit({
+        ...settings,
+        activeTab: 'custom',
+        activePresetId: duplicate.id,
+        isDirty: false,
+      });
       return;
     }
 
     const now = Date.now();
-    if (nameModal.mode === 'save') {
-      const id = `eq_${now.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-      const entry: CustomEqPreset = {
-        id,
-        name: trimmed,
-        bandCount: settings.bandCount,
-        gains: [...settings.gains],
-        preampDb: settings.preampDb,
-        bassBoostDb: settings.bassBoostDb,
-        createdAt: now,
-        updatedAt: now,
-      };
-      const nextList = [entry, ...customPresets];
-      setCustomPresets(nextList);
-      saveCustomEqPresets(nextList);
-      commit({
-        ...settings,
-        activeTab: 'custom',
-        activePresetId: `custom:${id}`,
-        isDirty: false,
-      });
-    } else if (nameModal.presetId) {
-      const nextList = customPresets.map((p) =>
-        p.id === nameModal.presetId ? { ...p, name: trimmed, updatedAt: now } : p
-      );
-      setCustomPresets(nextList);
-      saveCustomEqPresets(nextList);
-    }
-
-    setNameModal(null);
-    setDraftName('');
+    const created: CustomEqPreset = {
+      id: `eq_${now.toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      bandCount: settings.bandCount,
+      gains: [...settings.gains],
+      bassBoost: settings.bassBoost,
+      virtualizer: settings.virtualizer,
+      volumePercent: settings.volumePercent,
+      reverb: settings.reverb,
+      surround3d: settings.surround3d,
+      trebleBoost: settings.trebleBoost,
+      balance: settings.balance,
+      crossfadeSec: settings.crossfadeSec,
+      limiter: settings.limiter,
+      superBass: settings.superBass,
+      compressorEnabled: settings.compressorEnabled,
+      compressorThreshold: settings.compressorThreshold,
+      limiterThreshold: settings.limiterThreshold,
+      orchestraLevels: { ...settings.orchestraLevels },
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextList = [created, ...customPresets];
+    setCustomPresets(nextList);
+    saveCustomEqPresets(nextList);
+    commit({
+      ...settings,
+      activeTab: 'custom',
+      activePresetId: created.id,
+      isDirty: false,
+    });
   };
 
-  const handleOverwriteCustomPreset = async (preset: CustomEqPreset) => {
-    setMenuPreset(null);
+  const handleOverwritePreset = async (preset: CustomEqPreset) => {
+    setMenuPresetId(null);
+    if (!settings.enabled) return;
     const ok = await spConfirm(
-      `"${preset.name}" profili şu anki ${settings.bandCount} bantlı ayarla güncellensin mi?`,
+      `"${preset.name}" profili mevcut ayarlarla güncellensin mi?`,
       'Üzerine Yaz',
       'Güncelle'
     );
     if (!ok) return;
-    const now = Date.now();
     const nextList = customPresets.map((p) =>
       p.id === preset.id
         ? {
             ...p,
             bandCount: settings.bandCount,
             gains: [...settings.gains],
-            preampDb: settings.preampDb,
-            bassBoostDb: settings.bassBoostDb,
-            updatedAt: now,
+            bassBoost: settings.bassBoost,
+            virtualizer: settings.virtualizer,
+            volumePercent: settings.volumePercent,
+            reverb: settings.reverb,
+            surround3d: settings.surround3d,
+            trebleBoost: settings.trebleBoost,
+            balance: settings.balance,
+            crossfadeSec: settings.crossfadeSec,
+            limiter: settings.limiter,
+            superBass: settings.superBass,
+            compressorEnabled: settings.compressorEnabled,
+            compressorThreshold: settings.compressorThreshold,
+            limiterThreshold: settings.limiterThreshold,
+            orchestraLevels: { ...settings.orchestraLevels },
+            updatedAt: Date.now(),
           }
         : p
     );
     setCustomPresets(nextList);
     saveCustomEqPresets(nextList);
-    commit({
-      ...settings,
-      activeTab: 'custom',
-      activePresetId: `custom:${preset.id}`,
-      isDirty: false,
-    });
+    commit({ ...settings, activePresetId: preset.id, isDirty: false });
   };
 
-  const handleDeleteCustomPreset = async (preset: CustomEqPreset) => {
-    setMenuPreset(null);
+  const handleRenamePreset = async (preset: CustomEqPreset) => {
+    setMenuPresetId(null);
+    if (!settings.enabled) return;
+    const nextName = await spPrompt(
+      'Yeni profil adını yaz:',
+      preset.name,
+      'Adını Değiştir',
+      preset.name
+    );
+    if (!nextName) return;
+    const trimmed = nextName.trim();
+    if (!trimmed) return;
+    const conflict = customPresets.find(
+      (p) =>
+        p.id !== preset.id &&
+        p.name.toLocaleLowerCase('tr') === trimmed.toLocaleLowerCase('tr')
+    );
+    if (conflict) {
+      await spAlert(`"${trimmed}" adında başka bir profil zaten var.`, 'İsim Kullanılıyor');
+      return;
+    }
+    const nextList = customPresets.map((p) =>
+      p.id === preset.id ? { ...p, name: trimmed, updatedAt: Date.now() } : p
+    );
+    setCustomPresets(nextList);
+    saveCustomEqPresets(nextList);
+  };
+
+  const handleDeletePreset = async (preset: CustomEqPreset) => {
+    setMenuPresetId(null);
+    if (!settings.enabled) return;
     const ok = await spConfirm(
-      `"${preset.name}" özel ses profili silinsin mi?`,
+      `"${preset.name}" profili silinsin mi?`,
       'Profili Sil',
       'Sil',
       true
@@ -464,24 +422,26 @@ export default function EqualizerSheet({
     const nextList = customPresets.filter((p) => p.id !== preset.id);
     setCustomPresets(nextList);
     saveCustomEqPresets(nextList);
-    if (settings.activePresetId === `custom:${preset.id}`) {
+    if (settings.activePresetId === preset.id) {
       commit({
         ...settings,
+        activeTab: 'presets',
         activePresetId: 'duz',
-        isDirty: true,
+        isDirty: false,
       });
     }
   };
 
-  const startPresetLongPress = (preset: CustomEqPreset) => {
+  const startLongPress = (id: string) => {
+    if (!settings.enabled) return;
     if (longPressTimerRef.current != null) window.clearTimeout(longPressTimerRef.current);
     longPressTimerRef.current = window.setTimeout(() => {
+      setMenuPresetId(id);
       longPressTimerRef.current = null;
-      setMenuPreset(preset);
     }, 520);
   };
 
-  const cancelPresetLongPress = () => {
+  const clearLongPress = () => {
     if (longPressTimerRef.current != null) {
       window.clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
@@ -490,6 +450,548 @@ export default function EqualizerSheet({
 
   if (!open) return null;
 
+  const isLocked = !settings.enabled;
+  const maxPct = getMaxVolumePercent(settings.maxBoostDb);
+  const selectedMenuPreset = menuPresetId
+    ? customPresets.find((p) => p.id === menuPresetId) ?? null
+    : null;
+
+  const studioQuickLevels: Array<{ label: string; pct: number }> = [
+    { label: 'Sessiz', pct: 0 },
+    { label: '%30', pct: 30 },
+    { label: '%60', pct: 60 },
+    { label: '%90', pct: 90 },
+    { label: '%100', pct: 100 },
+    { label: '%150', pct: Math.min(150, maxPct) },
+    { label: 'Maks', pct: maxPct },
+  ];
+
+  const ampQuickLevels: Array<{ label: string; pct: number }> = [
+    { label: '%30', pct: 30 },
+    { label: '%60', pct: 60 },
+    { label: '%90', pct: 90 },
+    { label: 'Maks', pct: maxPct },
+  ];
+
+  const lockWrapClass = isLocked
+    ? 'pointer-events-none opacity-[0.42] select-none transition-opacity'
+    : 'transition-opacity';
+
+  const renderBandAndPresetBar = () => (
+    <div className="flex flex-shrink-0 flex-col gap-1.5">
+      {/* Compact single-line Band Selector [10 | 20 | 30] + [Hazır | Özel] */}
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1">
+          {BAND_COUNTS.map((count) => {
+            const active = settings.bandCount === count;
+            return (
+              <button
+                key={count}
+                type="button"
+                disabled={isLocked}
+                onClick={() => handleBandCountChange(count)}
+                aria-pressed={active}
+                className={`glass-3d-btn flex h-[28px] min-w-[36px] items-center justify-center rounded-full px-2 text-[11px] font-extrabold tabular-nums ${
+                  active ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                {count}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={() => handleTabChange('presets')}
+            aria-pressed={settings.activeTab === 'presets'}
+            className={`glass-3d-btn flex h-[28px] items-center justify-center rounded-full px-2.5 text-[11px] font-extrabold ${
+              settings.activeTab === 'presets' ? 'glass-3d-btn-active' : ''
+            }`}
+          >
+            Hazır
+          </button>
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={() => handleTabChange('custom')}
+            aria-pressed={settings.activeTab === 'custom'}
+            className={`glass-3d-btn flex h-[28px] items-center justify-center rounded-full px-2.5 text-[11px] font-extrabold whitespace-nowrap ${
+              settings.activeTab === 'custom' ? 'glass-3d-btn-active' : ''
+            }`}
+          >
+            Özel ({customPresets.length})
+          </button>
+        </div>
+      </div>
+
+      {/* Single-line horizontal scrolling preset strip (NEVER wraps) */}
+      <div className="sp-no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
+        {(settings.activeTab === 'custom' || settings.isDirty) && (
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={() => void handleSaveNewCustomPreset()}
+            className="glass-3d-btn glass-3d-btn-active flex h-[29px] flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-extrabold"
+          >
+            <span aria-hidden="true">💾</span>
+            <span>Kaydet</span>
+          </button>
+        )}
+
+        {settings.activeTab === 'presets'
+          ? EQ_PRESET_LIST.map((preset) => {
+              const active = settings.activePresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={isLocked}
+                  onClick={() => handleSelectBuiltInPreset(preset.id)}
+                  aria-pressed={active}
+                  className={`glass-3d-btn flex h-[29px] flex-shrink-0 items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold ${
+                    active ? 'glass-3d-btn-active' : ''
+                  }`}
+                >
+                  {preset.label}
+                  {active && settings.isDirty ? ' *' : ''}
+                </button>
+              );
+            })
+          : customPresets.length === 0 ? (
+              <span
+                className="flex-shrink-0 px-2 text-[11px] font-semibold"
+                style={{ color: 'var(--sp-surface-muted)' }}
+              >
+                Henüz kayıtlı özel profil yok
+              </span>
+            ) : (
+              customPresets.map((preset) => {
+                const active = settings.activePresetId === preset.id;
+                return (
+                  <div
+                    key={preset.id}
+                    className="flex flex-shrink-0 items-center gap-0.5"
+                    onPointerDown={() => startLongPress(preset.id)}
+                    onPointerUp={clearLongPress}
+                    onPointerLeave={clearLongPress}
+                    onPointerCancel={clearLongPress}
+                  >
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={() => handleSelectCustomPreset(preset)}
+                      aria-pressed={active}
+                      className={`glass-3d-btn flex h-[29px] items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold ${
+                        active ? 'glass-3d-btn-active' : ''
+                      }`}
+                    >
+                      <span>{preset.name}</span>
+                      <span className="text-[9.5px] opacity-75">{preset.bandCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLocked}
+                      onClick={() => setMenuPresetId(preset.id)}
+                      className="glass-3d-btn flex h-[27px] w-[24px] flex-shrink-0 items-center justify-center rounded-full"
+                      aria-label={`${preset.name} seçenekleri`}
+                    >
+                      <MoreVertical size={13} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+      </div>
+    </div>
+  );
+
+  const cycleReverbStage = () => {
+    const next =
+      settings.reverb < 10 ? 30 : settings.reverb < 40 ? 60 : settings.reverb < 75 ? 92 : 0;
+    updatePartial({ reverb: next });
+  };
+
+  const renderStudioTheme = () => (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {/* Upper ~52%: Controls + 3D Glass Tube Vertical Sliders */}
+      <div className="flex min-h-0 flex-[52] flex-col gap-1.5">
+        {renderBandAndPresetBar()}
+        <EqSlidersRack
+          bandCount={settings.bandCount}
+          gains={settings.gains}
+          enabled={settings.enabled}
+          onChangeGain={handleChangeGain}
+        />
+      </div>
+
+      {/* Lower ~44%: 3 Rotary Glass Knobs + Quick Volume Strip + 4 Effect Toggles */}
+      <div className="sp-console-inset flex flex-shrink-0 flex-col justify-between gap-2 rounded-2xl px-2.5 py-2">
+        <div className="grid grid-cols-3 items-center justify-items-center gap-1">
+          <RotaryKnob
+            label="Bas Güçlendirme"
+            valueLabel={`%${settings.bassBoost}`}
+            value={settings.bassBoost}
+            min={0}
+            max={100}
+            defaultValue={0}
+            size="md"
+            disabled={isLocked}
+            onChange={(val) => updatePartial({ bassBoost: val })}
+          />
+          <RotaryKnob
+            label="Sanallaştırıcı"
+            valueLabel={`%${settings.virtualizer}`}
+            value={settings.virtualizer}
+            min={0}
+            max={100}
+            defaultValue={0}
+            size="md"
+            disabled={isLocked}
+            onChange={(val) => updatePartial({ virtualizer: val })}
+          />
+          <RotaryKnob
+            label="Ses Seviyesi"
+            valueLabel={`%${settings.volumePercent}`}
+            value={settings.volumePercent}
+            min={0}
+            max={maxPct}
+            defaultValue={100}
+            size="md"
+            disabled={isLocked}
+            onChange={(val) => updatePartial({ volumePercent: val })}
+          />
+        </div>
+
+        {/* Quick % Level Buttons */}
+        <div className="sp-no-scrollbar flex flex-nowrap items-center justify-between gap-1 overflow-x-auto">
+          {studioQuickLevels.map((lvl) => {
+            const active = Math.abs(settings.volumePercent - lvl.pct) <= 1;
+            return (
+              <button
+                key={lvl.label}
+                type="button"
+                disabled={isLocked}
+                onClick={() => updatePartial({ volumePercent: lvl.pct })}
+                aria-pressed={active}
+                className={`glass-3d-btn flex h-[28px] flex-1 flex-shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-[10px] font-extrabold tabular-nums ${
+                  active ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                {lvl.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 4 Compact Toggle Switches (2×2 Grid) */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={() => updatePartial({ limiter: !settings.limiter })}
+            aria-pressed={settings.limiter}
+            className={`glass-3d-btn flex h-[32px] items-center justify-center gap-1.5 rounded-xl px-2 text-[10.5px] font-extrabold whitespace-nowrap ${
+              settings.limiter ? 'glass-3d-btn-active' : ''
+            }`}
+          >
+            <ShieldCheck size={13} className="flex-shrink-0" />
+            <span className="truncate">Limiter</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={() => updatePartial({ surround3d: !settings.surround3d })}
+            aria-pressed={settings.surround3d}
+            className={`glass-3d-btn flex h-[32px] items-center justify-center gap-1.5 rounded-xl px-2 text-[10.5px] font-extrabold whitespace-nowrap ${
+              settings.surround3d ? 'glass-3d-btn-active' : ''
+            }`}
+          >
+            <Waves size={13} className="flex-shrink-0" />
+            <span className="truncate">3D Çevresel Ses</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={cycleReverbStage}
+            aria-pressed={settings.reverb >= 10}
+            className={`glass-3d-btn flex h-[32px] items-center justify-center gap-1.5 rounded-xl px-2 text-[10.5px] font-extrabold whitespace-nowrap ${
+              settings.reverb >= 10 ? 'glass-3d-btn-active' : ''
+            }`}
+          >
+            <Volume2 size={13} className="flex-shrink-0" />
+            <span className="truncate">Yankı: {getReverbStageLabel(settings.reverb)}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={() =>
+              updatePartial({ trebleBoost: settings.trebleBoost > 0 ? 0 : 60 })
+            }
+            aria-pressed={settings.trebleBoost > 0}
+            className={`glass-3d-btn flex h-[32px] items-center justify-center gap-1.5 rounded-xl px-2 text-[10.5px] font-extrabold whitespace-nowrap ${
+              settings.trebleBoost > 0 ? 'glass-3d-btn-active' : ''
+            }`}
+          >
+            <Sparkles size={13} className="flex-shrink-0" />
+            <span className="truncate">
+              Tiz {settings.trebleBoost > 0 ? `%${settings.trebleBoost}` : 'Kapalı'}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderAmpTheme = () => (
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-2"
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest('[role="slider"]')) {
+          ampSwipeStartRef.current = null;
+          return;
+        }
+        ampSwipeStartRef.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerUp={(e) => {
+        const start = ampSwipeStartRef.current;
+        ampSwipeStartRef.current = null;
+        if (!start || isLocked) return;
+        const dx = e.clientX - start.x;
+        const dy = e.clientY - start.y;
+        if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          setAmpFace(dx < 0 ? 'amp' : 'sliders');
+        }
+      }}
+    >
+      {/* Compact [Sürgüler | Amfi] Switcher */}
+      <div className="flex flex-shrink-0 items-center justify-center gap-1.5">
+        <button
+          type="button"
+          disabled={isLocked}
+          onClick={() => setAmpFace('sliders')}
+          aria-pressed={ampFace === 'sliders'}
+          className={`glass-3d-btn flex h-[30px] flex-1 max-w-[140px] items-center justify-center rounded-full text-[11.5px] font-extrabold ${
+            ampFace === 'sliders' ? 'glass-3d-btn-active' : ''
+          }`}
+        >
+          Sürgüler
+        </button>
+        <button
+          type="button"
+          disabled={isLocked}
+          onClick={() => setAmpFace('amp')}
+          aria-pressed={ampFace === 'amp'}
+          className={`glass-3d-btn flex h-[30px] flex-1 max-w-[140px] items-center justify-center rounded-full text-[11.5px] font-extrabold ${
+            ampFace === 'amp' ? 'glass-3d-btn-active' : ''
+          }`}
+        >
+          Amfi
+        </button>
+      </div>
+
+      {ampFace === 'sliders' ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+          {renderBandAndPresetBar()}
+          <EqSlidersRack
+            bandCount={settings.bandCount}
+            gains={settings.gains}
+            enabled={settings.enabled}
+            onChangeGain={handleChangeGain}
+          />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-y-auto pb-1">
+          {/* 2 Large Hero Knobs */}
+          <div className="sp-console-inset grid grid-cols-2 items-center justify-items-center gap-2 rounded-2xl px-3 py-2.5">
+            <RotaryKnob
+              label="Bas Güçlendirme"
+              valueLabel={`%${settings.bassBoost}`}
+              value={settings.bassBoost}
+              min={0}
+              max={100}
+              defaultValue={0}
+              size="lg"
+              disabled={isLocked}
+              onChange={(val) => updatePartial({ bassBoost: val })}
+            />
+            <RotaryKnob
+              label="Ses Yükseltici"
+              valueLabel={`%${settings.volumePercent}`}
+              value={settings.volumePercent}
+              min={0}
+              max={maxPct}
+              defaultValue={100}
+              size="lg"
+              disabled={isLocked}
+              onChange={(val) => updatePartial({ volumePercent: val })}
+            />
+          </div>
+
+          {/* 3 Medium Knobs */}
+          <div className="sp-console-inset grid grid-cols-3 items-center justify-items-center gap-1 rounded-2xl px-2 py-2">
+            <RotaryKnob
+              label="Oda Akustiği"
+              valueLabel={getReverbStageLabel(settings.reverb)}
+              value={settings.reverb}
+              min={0}
+              max={100}
+              defaultValue={0}
+              size="md"
+              disabled={isLocked}
+              onChange={(val) => updatePartial({ reverb: val })}
+            />
+            <RotaryKnob
+              label="Crossfade"
+              valueLabel={settings.crossfadeSec === 0 ? 'Kapalı' : `${settings.crossfadeSec} sn`}
+              value={settings.crossfadeSec}
+              min={0}
+              max={10}
+              defaultValue={0}
+              size="md"
+              disabled={isLocked}
+              onChange={(val) => updatePartial({ crossfadeSec: val })}
+            />
+            <RotaryKnob
+              label="Balans"
+              valueLabel={
+                settings.balance === 0
+                  ? 'Merkez'
+                  : settings.balance < 0
+                    ? `Sol ${Math.abs(settings.balance)}`
+                    : `Sağ ${settings.balance}`
+              }
+              value={settings.balance}
+              min={-100}
+              max={100}
+              defaultValue={0}
+              size="md"
+              disabled={isLocked}
+              onChange={(val) => updatePartial({ balance: val })}
+            />
+          </div>
+
+          {/* Live Stereo LED VU Meters */}
+          <StereoVuMeter
+            getStereoAnalysers={getStereoAnalysers}
+            isPlaying={isPlaying}
+            disabled={isLocked}
+          />
+
+          {/* Horizontal Treble Clarity Slider + Quick Level + Limiter */}
+          <div className="sp-console-inset flex flex-col gap-2 rounded-2xl px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="text-[11px] font-extrabold"
+                style={{ color: 'var(--sp-surface-text)' }}
+              >
+                Tiz Netliği
+              </span>
+              <span
+                className="text-[11px] font-extrabold tabular-nums"
+                style={{ color: 'var(--sp-active)' }}
+              >
+                %{settings.trebleBoost}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              disabled={isLocked}
+              value={settings.trebleBoost}
+              onChange={(e) => updatePartial({ trebleBoost: Number(e.target.value) })}
+              className="progress-range w-full"
+              style={{ '--range-pct': `${settings.trebleBoost}%` } as CSSProperties}
+              aria-label="Tiz Netliği"
+            />
+            <div className="flex items-center gap-1.5">
+              {ampQuickLevels.map((lvl) => {
+                const active = Math.abs(settings.volumePercent - lvl.pct) <= 1;
+                return (
+                  <button
+                    key={lvl.label}
+                    type="button"
+                    disabled={isLocked}
+                    onClick={() => updatePartial({ volumePercent: lvl.pct })}
+                    aria-pressed={active}
+                    className={`glass-3d-btn flex h-[30px] flex-1 items-center justify-center rounded-full text-[10.5px] font-extrabold tabular-nums ${
+                      active ? 'glass-3d-btn-active' : ''
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                disabled={isLocked}
+                onClick={() => updatePartial({ limiter: !settings.limiter })}
+                aria-pressed={settings.limiter}
+                className={`glass-3d-btn flex h-[30px] items-center justify-center gap-1 rounded-full px-2.5 text-[10.5px] font-extrabold whitespace-nowrap ${
+                  settings.limiter ? 'glass-3d-btn-active' : ''
+                }`}
+              >
+                <ShieldCheck size={13} />
+                <span>Limiter</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderSpectrumTheme = () => (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      {/* Main ~68% live translucent spectrum Canvas behind 10/20/30 sliders */}
+      <div className="flex min-h-0 flex-[68] flex-col">
+        <EqSlidersRack
+          bandCount={settings.bandCount}
+          gains={settings.gains}
+          enabled={settings.enabled}
+          onChangeGain={handleChangeGain}
+          showSpectrumBackdrop
+          getAnalyser={getAnalyser}
+          isPlaying={isPlaying}
+        />
+      </div>
+
+      {/* Compact controls beneath */}
+      <div className="sp-console-inset flex flex-shrink-0 flex-col gap-2 rounded-2xl px-2.5 py-2">
+        {renderBandAndPresetBar()}
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="truncate text-[10.5px] font-semibold"
+            style={{ color: 'var(--sp-surface-muted)' }}
+          >
+            {isLocked
+              ? 'Kapalı — ayarlar korumada'
+              : '±12 dB · 20/30 bantta yana kaydır'}
+          </span>
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={() => updatePartial({ limiter: !settings.limiter })}
+            aria-pressed={settings.limiter}
+            className={`glass-3d-btn flex h-[28px] flex-shrink-0 items-center gap-1 rounded-full px-2.5 text-[10.5px] font-extrabold whitespace-nowrap ${
+              settings.limiter ? 'glass-3d-btn-active' : ''
+            }`}
+          >
+            <ShieldCheck size={13} />
+            <span>Limiter {settings.limiter ? 'Açık' : 'Kapalı'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div
       className="sp-outer-frame fixed inset-0 z-[65] flex h-dvh w-full flex-col overflow-hidden"
@@ -497,9 +999,10 @@ export default function EqualizerSheet({
       aria-modal="true"
       aria-label="Ekolayzer"
     >
-      {/* ROW 1: Compact Top Header (~50px, fits 360px cleanly in 1 line) */}
-      <header className="glass-3d-topbar flex h-[52px] flex-shrink-0 items-center justify-between gap-1.5 px-2.5">
-        <div className="flex min-w-0 items-center gap-1.5">
+      {/* Common Compact Top Bar (~50px, fits 360px cleanly in 1 line) */}
+      <header className="glass-3d-topbar flex h-[54px] flex-shrink-0 items-center justify-between gap-1 px-2">
+        {/* Left: < + 🏡 + single ⚙️ */}
+        <div className="flex flex-shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={onClose}
@@ -509,19 +1012,10 @@ export default function EqualizerSheet({
           >
             <ChevronLeft size={18} strokeWidth={2.7} />
           </button>
-          <h1
-            className="truncate whitespace-nowrap text-[14.5px] font-extrabold leading-none sm:text-[16px]"
-            style={{ color: 'var(--sp-frame-text)' }}
-          >
-            Ekolayzer
-          </h1>
-        </div>
-
-        <div className="flex flex-shrink-0 items-center gap-[5px]">
           <button
             type="button"
             onClick={onGoHome}
-            className="glass-3d-btn flex h-[31px] w-[31px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
+            className="glass-3d-btn flex h-[31px] w-[31px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
             aria-label="Ana menü"
             title="Ana menü"
           >
@@ -530,30 +1024,52 @@ export default function EqualizerSheet({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="glass-3d-btn flex h-[31px] w-[31px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none"
+            className="glass-3d-btn flex h-[31px] w-[31px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
             aria-label="Ayarlar"
             title="Ayarlar"
           >
             <span aria-hidden="true">⚙️</span>
           </button>
+        </div>
+
+        {/* Center: Compact clickable SP logo opens Equalizer Theme Selector & Notes */}
+        <div className="flex min-w-0 flex-1 items-center justify-center px-1">
+          <div className="scale-[0.76] rounded-[14px] ring-1 ring-white/25">
+            <SahaPulseLogo
+              onClick={() => setThemePickerOpen(true)}
+              ariaLabel="Ekolayzer teması seç"
+              title="Ekolayzer temalarını ve notları aç"
+            />
+          </div>
+        </div>
+
+        {/* Right: Round Reset (locked when OFF) + Fixed GREEN On/Off switch */}
+        <div className="flex flex-shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleResetFlat}
-            className="glass-3d-btn flex h-[31px] w-[31px] flex-shrink-0 items-center justify-center rounded-full"
+            disabled={isLocked}
+            className={`glass-3d-btn flex h-[31px] w-[31px] flex-shrink-0 items-center justify-center rounded-full ${
+              isLocked ? 'pointer-events-none opacity-[0.42]' : ''
+            }`}
             aria-label="Sıfırla"
             title="Tüm bantları 0 dB yap"
           >
             <RotateCcw size={14} strokeWidth={2.6} />
           </button>
-          {/* Fixed theme-independent GREEN power switch */}
+
           <button
             type="button"
             onClick={toggleEnabled}
             role="switch"
             aria-checked={settings.enabled}
             aria-label={settings.enabled ? 'Ekolayzer açık' : 'Ekolayzer kapalı'}
-            title={settings.enabled ? 'Açık (kapatmak için dokun)' : 'Kapalı (açmak için dokun)'}
-            className={`relative ml-0.5 flex h-[24px] w-[42px] flex-shrink-0 items-center rounded-full p-[2px] transition-all active:scale-95 ${
+            title={
+              settings.enabled
+                ? 'Açık (kapatmak için dokun)'
+                : 'Kapalı (açmak için dokun)'
+            }
+            className={`relative flex h-[24px] w-[42px] flex-shrink-0 items-center rounded-full p-[2px] transition-all active:scale-95 ${
               settings.enabled ? 'sp-eq-switch-on' : 'sp-eq-switch-off'
             }`}
           >
@@ -567,540 +1083,118 @@ export default function EqualizerSheet({
         </div>
       </header>
 
-      {/* Main full-height canvas inside outer frame */}
-      <div className="sp-main-panel m-1.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] p-2 sm:p-2.5">
-        {/* ROW 2: Band Selector [10 | 20 | 30] & [Hazır | Özel] (~38px) */}
-        <div className="mb-1.5 flex h-[36px] flex-shrink-0 items-center justify-between gap-2">
-          <div className="flex items-center gap-1" role="group" aria-label="Bant sayısı">
-            {BAND_COUNTS.map((count) => {
-              const active = settings.bandCount === count;
-              return (
-                <button
-                  key={count}
-                  type="button"
-                  onClick={() => handleSelectBandCount(count)}
-                  aria-pressed={active}
-                  className={`glass-3d-btn flex h-[31px] min-w-[36px] items-center justify-center rounded-full px-2.5 text-[11.5px] font-extrabold leading-none tabular-nums ${
-                    active ? 'glass-3d-btn-active' : ''
-                  }`}
-                >
-                  {count}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-1" role="tablist" aria-label="Profil türü">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={settings.activeTab === 'presets'}
-              onClick={() => handleSelectTab('presets')}
-              className={`glass-3d-btn flex h-[31px] items-center justify-center whitespace-nowrap rounded-full px-3 text-[11.5px] font-extrabold leading-none ${
-                settings.activeTab === 'presets' ? 'glass-3d-btn-active' : ''
-              }`}
-            >
-              Hazır
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={settings.activeTab === 'custom'}
-              onClick={() => handleSelectTab('custom')}
-              className={`glass-3d-btn flex h-[31px] items-center justify-center whitespace-nowrap rounded-full px-3 text-[11.5px] font-extrabold leading-none ${
-                settings.activeTab === 'custom' ? 'glass-3d-btn-active' : ''
-              }`}
-            >
-              {customPresets.length > 0 ? `Özel (${customPresets.length})` : 'Özel'}
-            </button>
-          </div>
-        </div>
-
-        {/* ROW 3: Single-line Horizontal Scrollable Preset Strip (~40px) */}
-        <div className="sp-no-scrollbar mb-2 flex h-[38px] flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto pr-4">
-          {settings.activeTab === 'presets' ? (
-            <>
-              {settings.isDirty && (
-                <button
-                  type="button"
-                  onClick={openSaveModal}
-                  className="glass-3d-btn glass-3d-btn-active flex h-[32px] flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[11.5px] font-extrabold leading-none"
-                >
-                  <span aria-hidden="true">💾</span>
-                  <span>Kaydet</span>
-                </button>
-              )}
-              {EQ_PRESET_LIST.map((preset) => {
-                const isSelected = settings.activePresetId === preset.id;
-                const modified = isSelected && settings.isDirty;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleApplyBuiltInPreset(preset.id)}
-                    aria-pressed={isSelected}
-                    className={`glass-3d-btn flex h-[32px] flex-shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[11.5px] font-bold leading-none ${
-                      isSelected ? 'glass-3d-btn-active' : ''
-                    }`}
-                  >
-                    {preset.label}
-                    {modified ? ' *' : ''}
-                  </button>
-                );
-              })}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={openSaveModal}
-                className="glass-3d-btn glass-3d-btn-active flex h-[32px] flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 text-[11.5px] font-extrabold leading-none"
-              >
-                <span aria-hidden="true">💾</span>
-                <span>Kaydet</span>
-              </button>
-
-              {customPresets.length === 0 ? (
-                <span
-                  className="flex-shrink-0 whitespace-nowrap pl-1 text-[11.5px] font-semibold"
-                  style={{ color: 'var(--sp-text-muted)' }}
-                >
-                  Kendi ayarını kaydet
-                </span>
-              ) : (
-                customPresets.map((preset) => {
-                  const isSelected = settings.activePresetId === `custom:${preset.id}`;
-                  return (
-                    <div
-                      key={preset.id}
-                      className={`glass-3d-btn flex h-[32px] flex-shrink-0 items-center rounded-full pl-3 pr-1 ${
-                        isSelected ? 'glass-3d-btn-active' : ''
-                      }`}
-                      onPointerDown={() => startPresetLongPress(preset)}
-                      onPointerUp={cancelPresetLongPress}
-                      onPointerCancel={cancelPresetLongPress}
-                      onPointerLeave={cancelPresetLongPress}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        setMenuPreset(preset);
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleApplyCustomPreset(preset)}
-                        className="flex h-full items-center gap-1 whitespace-nowrap pr-1 text-[11.5px] font-bold leading-none"
-                      >
-                        <span>{preset.name}</span>
-                        <span className="opacity-70 text-[10px]">({preset.bandCount})</span>
-                        {isSelected && settings.isDirty ? ' *' : ''}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setMenuPreset(preset);
-                        }}
-                        aria-label={`${preset.name} seçenekleri`}
-                        className="flex h-6 w-6 items-center justify-center rounded-full opacity-85 hover:opacity-100"
-                      >
-                        <MoreVertical size={13} />
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </>
-          )}
-        </div>
-
-        {/* MIDDLE AREA: Main Vertical Slider Stage (~68-72% height) */}
+      {/* Main Fullscreen Body — STRICT full lock when OFF */}
+      <div className="flex min-h-0 flex-1 flex-col p-1.5 sm:p-2">
         <div
-          className={`sp-inset-surface relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl transition-opacity duration-200 ${
-            settings.enabled ? 'opacity-100' : 'pointer-events-none opacity-[0.42]'
-          }`}
+          className={`sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] p-2 sm:p-2.5 ${lockWrapClass}`}
+          aria-disabled={isLocked}
         >
-          {/* Horizontal scroll wrapper for 20/30 bands; full-width fit for 10 bands */}
-          <div
-            className={`sp-no-scrollbar flex h-full w-full flex-1 ${
-              isScrollableBands ? 'overflow-x-auto overflow-y-hidden' : 'overflow-hidden'
-            }`}
-            style={{ touchAction: isScrollableBands ? 'pan-x' : 'none' }}
-          >
-            <div
-              ref={tenBandStageRef}
-              onPointerDown={handleStagePointerDown}
-              onPointerMove={handleStagePointerMove}
-              onPointerUp={handleStagePointerEnd}
-              onPointerCancel={handleStagePointerEnd}
-              className="relative flex h-full flex-col px-2 py-2.5"
-              style={{
-                width: isScrollableBands ? `${settings.bandCount * 38}px` : '100%',
-                minWidth: '100%',
-              }}
-            >
-              {/* Live dB Value Row (directly above sliders, crisp high contrast) */}
-              <div className="mb-1.5 flex h-[18px] flex-shrink-0 items-center">
-                {specs.map((spec, i) => {
-                  const val = settings.gains[i] ?? 0;
-                  return (
-                    <span
-                      key={`v_${spec.freq}`}
-                      className="flex-1 text-center text-[10.5px] font-extrabold leading-none tabular-nums"
-                      style={{
-                        color: val === 0 ? 'var(--sp-text-muted)' : 'var(--sp-text)',
-                      }}
-                    >
-                      {formatDbShort(val)}
-                    </span>
-                  );
-                })}
-              </div>
-
-              {/* Slider Tracks + Dashed 0 dB Line + Smooth SVG Curve */}
-              <div className="relative flex min-h-0 flex-1 items-stretch">
-                {/* Dashed 0 dB reference line + end labels */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-1/2 z-0 -translate-y-1/2 border-t border-dashed opacity-45"
-                  style={{ borderColor: 'var(--sp-text-muted)' }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-0.5 top-1/2 z-0 -translate-y-[14px] text-[9px] font-bold opacity-60"
-                  style={{ color: 'var(--sp-text-muted)' }}
-                >
-                  0 dB
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-0.5 top-1/2 z-0 -translate-y-[14px] text-[9px] font-bold opacity-60"
-                  style={{ color: 'var(--sp-text-muted)' }}
-                >
-                  0 dB
-                </span>
-
-                {/* Smooth translucent --sp-active frequency curve connecting all knob centers */}
-                <svg
-                  viewBox="0 0 1000 100"
-                  preserveAspectRatio="none"
-                  className="pointer-events-none absolute inset-0 z-[1] h-full w-full overflow-visible"
-                  aria-hidden="true"
-                >
-                  <path
-                    d={curvePath}
-                    fill="none"
-                    stroke="var(--sp-active)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeOpacity="0.62"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-
-                {/* Vertical Band Columns */}
-                {specs.map((spec, i) => {
-                  const val = settings.gains[i] ?? 0;
-                  const pct = gainToPercent(val); // 0 = +12 dB (top), 50 = 0 dB, 100 = -12 dB (bottom)
-                  const fillTop = Math.min(50, pct);
-                  const fillHeight = Math.abs(pct - 50);
-
-                  return (
-                    <div
-                      key={spec.freq}
-                      role="slider"
-                      tabIndex={settings.enabled ? 0 : -1}
-                      aria-label={`${spec.label} Hz kazanç`}
-                      aria-valuemin={DB_MIN}
-                      aria-valuemax={DB_MAX}
-                      aria-valuenow={val}
-                      onKeyDown={(e) => {
-                        if (!settings.enabled) return;
-                        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-                          e.preventDefault();
-                          updateSingleGain(i, val + 1);
-                        } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-                          e.preventDefault();
-                          updateSingleGain(i, val - 1);
-                        }
-                      }}
-                      onPointerDown={(e) => handleBandPointerDown(i, e)}
-                      onPointerMove={(e) => handleBandPointerMove(i, e)}
-                      onPointerUp={(e) => handleBandPointerEnd(i, e)}
-                      onPointerCancel={(e) => handleBandPointerEnd(i, e)}
-                      className="relative z-[2] flex flex-1 select-none flex-col items-center justify-center outline-none"
-                      style={{
-                        minWidth: isScrollableBands ? '36px' : undefined,
-                        touchAction: isScrollableBands ? 'pan-x' : 'none',
-                      }}
-                    >
-                      <div
-                        ref={(el) => {
-                          sliderTrackRefs.current[i] = el;
-                        }}
-                        className="relative h-full w-full"
-                      >
-                        {/* Recessed thin rail */}
-                        <div
-                          className="pointer-events-none absolute inset-y-0 left-1/2 w-[4px] -translate-x-1/2 rounded-full"
-                          style={{ backgroundColor: 'var(--sp-track-bg)' }}
-                        />
-
-                        {/* Active --sp-active fill from 0 dB center line to knob */}
-                        {fillHeight > 0.5 && (
-                          <div
-                            className="pointer-events-none absolute left-1/2 w-[4.5px] -translate-x-1/2 rounded-full"
-                            style={{
-                              top: `${fillTop}%`,
-                              height: `${fillHeight}%`,
-                              backgroundColor: 'var(--sp-active)',
-                              boxShadow: '0 0 8px var(--sp-active-glow)',
-                            }}
-                          />
-                        )}
-
-                        {/* Theme-matched compact thumb knob */}
-                        <div
-                          className="glass-3d-btn glass-3d-btn-active pointer-events-none absolute left-1/2 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-                          style={{ top: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Frequency Label Row */}
-              <div className="mt-1.5 flex h-[16px] flex-shrink-0 items-center">
-                {specs.map((spec) => (
-                  <span
-                    key={`l_${spec.freq}`}
-                    className="flex-1 truncate text-center text-[9.5px] font-bold leading-none tabular-nums"
-                    style={{ color: 'var(--sp-text-muted)' }}
-                  >
-                    {spec.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* BOTTOM ROW: Slim info line + Ek Ses ▲ drawer toggle (~32px) */}
-        <div className="relative mt-1.5 flex h-[30px] flex-shrink-0 items-center justify-between gap-2 px-0.5">
-          <button
-            type="button"
-            onClick={() => setExtraOpen((v) => !v)}
-            aria-expanded={extraOpen}
-            className={`glass-3d-btn flex h-[28px] flex-shrink-0 items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold leading-none ${
-              extraOpen ? 'glass-3d-btn-active' : ''
-            }`}
-          >
-            <span>Ek Ses</span>
-            {extraOpen ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
-          </button>
-
-          <p
-            className="truncate text-right text-[10.5px] font-semibold"
-            style={{ color: 'var(--sp-text-muted)' }}
-          >
-            {settings.enabled
-              ? '±12 dB · 20/30 bantta yana kaydır'
-              : 'Kapalı — ayarlar korumada'}
-          </p>
-
-          {/* Compact Pop-up Extra Audio Drawer (never shrinks sliders!) */}
-          {extraOpen && (
-            <div
-              className="glass-3d-card absolute bottom-[36px] left-0 z-30 w-full max-w-[300px] rounded-2xl p-3 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mb-2 flex items-center justify-between">
-                <span
-                  className="text-xs font-extrabold"
-                  style={{ color: 'var(--sp-surface-text)' }}
-                >
-                  Ek Ses Ayarları
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setExtraOpen(false)}
-                  className="glass-3d-btn flex h-6 w-6 items-center justify-center rounded-lg"
-                  aria-label="Kapat"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-
-              <div className="mb-2.5">
-                <div className="mb-1 flex justify-between text-[11px] font-bold">
-                  <span style={{ color: 'var(--sp-surface-text)' }}>Ön Kazanç (Preamp)</span>
-                  <span className="tabular-nums" style={{ color: 'var(--sp-active)' }}>
-                    {formatDbShort(settings.preampDb)} dB
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={-6}
-                  max={6}
-                  step={0.5}
-                  value={settings.preampDb}
-                  onChange={(e) =>
-                    commit({ ...settings, preampDb: Number(e.target.value), isDirty: true })
-                  }
-                  className="progress-range w-full"
-                  style={
-                    {
-                      '--range-pct': `${((settings.preampDb + 6) / 12) * 100}%`,
-                    } as React.CSSProperties
-                  }
-                  aria-label="Ön Kazanç"
-                />
-              </div>
-
-              <div>
-                <div className="mb-1 flex justify-between text-[11px] font-bold">
-                  <span style={{ color: 'var(--sp-surface-text)' }}>Bas Güçlendirme</span>
-                  <span className="tabular-nums" style={{ color: 'var(--sp-active)' }}>
-                    +{settings.bassBoostDb} dB
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={8}
-                  step={0.5}
-                  value={settings.bassBoostDb}
-                  onChange={(e) =>
-                    commit({ ...settings, bassBoostDb: Number(e.target.value), isDirty: true })
-                  }
-                  className="progress-range w-full"
-                  style={
-                    {
-                      '--range-pct': `${(settings.bassBoostDb / 8) * 100}%`,
-                    } as React.CSSProperties
-                  }
-                  aria-label="Bas Güçlendirme"
-                />
-              </div>
-            </div>
+          {eqTheme === 'studio' && renderStudioTheme()}
+          {eqTheme === 'amp' && renderAmpTheme()}
+          {eqTheme === 'spectrum' && renderSpectrumTheme()}
+          {eqTheme === 'fader' && (
+            <ThemeFader
+              settings={settings}
+              isLocked={isLocked}
+              onUpdate={(patch) => updatePartial(patch)}
+            />
+          )}
+          {eqTheme === 'quicklist' && (
+            <ThemeQuickList
+              settings={settings}
+              customPresets={customPresets}
+              isLocked={isLocked}
+              isPlaying={isPlaying}
+              getStereoAnalysers={getStereoAnalysers}
+              onUpdate={(patch, markDirty) => updatePartial(patch, markDirty)}
+              onChangeBandCount={handleBandCountChange}
+              onChangeGain={handleChangeGain}
+              onSelectBuiltIn={handleSelectBuiltInPreset}
+              onSelectCustom={handleSelectCustomPreset}
+              onSaveCustom={() => void handleSaveNewCustomPreset()}
+            />
+          )}
+          {eqTheme === 'prolimiter' && (
+            <ThemeProLimiter
+              settings={settings}
+              isLocked={isLocked}
+              isPlaying={isPlaying}
+              getInputAnalyser={getInputAnalyser}
+              getAnalyser={getAnalyser}
+              getDynamicsReduction={getDynamicsReduction}
+              onUpdate={(patch) => updatePartial(patch)}
+            />
+          )}
+          {eqTheme === 'orchestra' && (
+            <ThemeOrchestra
+              settings={settings}
+              isLocked={isLocked}
+              isPlaying={isPlaying}
+              getAnalyser={getAnalyser}
+              onChangeInstrument={handleChangeOrchestraInstrument}
+              onChangeReverb={(reverb) => updatePartial({ reverb })}
+              onSaveScene={() => void handleSaveNewCustomPreset()}
+              onToggleLimiter={() => updatePartial({ limiter: !settings.limiter })}
+            />
           )}
         </div>
       </div>
 
-      {/* Custom Preset Action Menu (Overwrite / Rename / Delete) */}
-      {menuPreset && (
+      {/* Custom Preset Action Sheet (Üzerine Yaz, Adını Değiştir, Sil) */}
+      {selectedMenuPreset && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/68 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${menuPreset.name} işlemleri`}
-          onClick={() => setMenuPreset(null)}
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/68 p-3 pb-6 backdrop-blur-sm sm:items-center"
+          onClick={() => setMenuPresetId(null)}
         >
           <div
-            className="glass-3d-card w-full max-w-xs rounded-3xl p-4"
+            className="glass-3d-card flex w-full max-w-xs flex-col gap-2 rounded-3xl p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <p
-                  className="truncate text-sm font-extrabold"
-                  style={{ color: 'var(--sp-surface-text)' }}
-                >
-                  {menuPreset.name}
-                </p>
-                <p className="text-[11px]" style={{ color: 'var(--sp-surface-muted)' }}>
-                  {menuPreset.bandCount} Bant Özel Profil
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMenuPreset(null)}
-                className="glass-3d-btn flex h-8 w-8 items-center justify-center rounded-xl"
-                aria-label="Kapat"
-              >
-                <X size={15} />
-              </button>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => void handleOverwriteCustomPreset(menuPreset)}
-                className="glass-3d-btn flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3.5 text-left text-xs font-bold"
-              >
-                <Save size={15} />
-                <span>Üzerine Yaz (Güncelle)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => openRenameModal(menuPreset)}
-                className="glass-3d-btn flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3.5 text-left text-xs font-bold"
-              >
-                <Pencil size={15} />
-                <span>Adını Değiştir</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDeleteCustomPreset(menuPreset)}
-                className="glass-3d-btn flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3.5 text-left text-xs font-bold"
-              >
-                <Trash2 size={15} />
-                <span>Sil</span>
-              </button>
-            </div>
+            <p
+              className="truncate text-center text-sm font-extrabold"
+              style={{ color: 'var(--sp-surface-text)' }}
+            >
+              {selectedMenuPreset.name}
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleOverwritePreset(selectedMenuPreset)}
+              className="glass-3d-btn glass-3d-btn-active min-h-[42px] rounded-2xl text-xs font-extrabold"
+            >
+              Üzerine Yaz
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleRenamePreset(selectedMenuPreset)}
+              className="glass-3d-btn min-h-[42px] rounded-2xl text-xs font-bold"
+            >
+              Adını Değiştir
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDeletePreset(selectedMenuPreset)}
+              className="glass-3d-btn min-h-[42px] rounded-2xl text-xs font-bold text-rose-300"
+            >
+              Sil
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenuPresetId(null)}
+              className="glass-3d-btn mt-1 min-h-[38px] rounded-2xl text-xs font-bold opacity-85"
+            >
+              Kapat
+            </button>
           </div>
         </div>
       )}
 
-      {/* Save / Rename Custom Preset Modal */}
-      {nameModal && (
-        <div
-          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/72 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label={nameModal.mode === 'save' ? 'Profili Kaydet' : 'Adını Değiştir'}
-          onClick={() => setNameModal(null)}
-        >
-          <div
-            className="glass-3d-card w-full max-w-xs rounded-3xl p-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3
-              className="mb-2.5 text-sm font-extrabold"
-              style={{ color: 'var(--sp-surface-text)' }}
-            >
-              {nameModal.mode === 'save' ? 'Ses Profilini Kaydet' : 'Profil Adını Değiştir'}
-            </h3>
-            <input
-              type="text"
-              autoFocus
-              value={draftName}
-              onChange={(e) => setDraftName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void handleSubmitNameModal()}
-              placeholder="Örn: Kulaklık, Araba, Gece"
-              className="glass-3d-inset mb-3 w-full rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--sp-active)]"
-              style={{ color: '#f4f8ff' }}
-              maxLength={32}
-            />
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setNameModal(null)}
-                className="glass-3d-btn flex min-h-[40px] flex-1 items-center justify-center rounded-2xl text-xs font-bold"
-              >
-                Vazgeç
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSubmitNameModal()}
-                className="glass-3d-btn glass-3d-btn-active flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-2xl text-xs font-extrabold"
-              >
-                <span aria-hidden="true">💾</span>
-                <span>Kaydet</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Shared Equalizer Theme Picker & Safety Notes Modal */}
+      <EqThemePickerModal
+        open={themePickerOpen}
+        activeTheme={eqTheme}
+        onSelect={handleSelectTheme}
+        onClose={() => setThemePickerOpen(false)}
+      />
     </div>
   );
 }

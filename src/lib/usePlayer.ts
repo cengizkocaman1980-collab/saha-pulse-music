@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Track } from './db';
 import { db } from './db';
-import { Equalizer } from './equalizer';
+import { Equalizer, loadEqSettings } from './equalizer';
 import type { EqSettings } from './equalizer';
 
 export interface PlayerState {
@@ -30,6 +30,8 @@ export function usePlayer(onTracksChanged: () => void) {
   const objectUrlRef = useRef<string | null>(null);
   const eqRef = useRef<Equalizer | null>(null);
   const pendingEqRef = useRef<EqSettings | null>(null);
+  const crossfadeSecRef = useRef<number>(loadEqSettings().crossfadeSec);
+  const crossfadeTriggeredRef = useRef<boolean>(false);
   const lastTimeEmitRef = useRef<number>(0);
 
   const sleepDeadlineRef = useRef<number | null>(null);
@@ -81,6 +83,23 @@ export function usePlayer(onTracksChanged: () => void) {
 
   const getAnalyser = useCallback(() => {
     return eqRef.current?.getAnalyser() ?? null;
+  }, []);
+
+  const getStereoAnalysers = useCallback(() => {
+    return eqRef.current?.getStereoAnalysers() ?? { left: null, right: null };
+  }, []);
+
+  const getInputAnalyser = useCallback(() => {
+    return eqRef.current?.getInputAnalyser() ?? null;
+  }, []);
+
+  const getDynamicsReduction = useCallback(() => {
+    return (
+      eqRef.current?.getDynamicsReduction() ?? {
+        limiterReduction: 0,
+        compressorReduction: 0,
+      }
+    );
   }, []);
 
   const playIndex = useCallback(
@@ -146,6 +165,7 @@ export function usePlayer(onTracksChanged: () => void) {
       }
 
       lastTimeEmitRef.current = 0;
+      crossfadeTriggeredRef.current = false;
       setState((s) => ({ ...s, trackId: track.id, currentTime: 0 }));
 
       try {
@@ -375,6 +395,7 @@ export function usePlayer(onTracksChanged: () => void) {
 
   const applyEq = useCallback(
     (settings: EqSettings) => {
+      crossfadeSecRef.current = settings.enabled ? settings.crossfadeSec : 0;
       const eq = ensureEq();
       eq.resume();
       eq.apply(settings);
@@ -392,6 +413,26 @@ export function usePlayer(onTracksChanged: () => void) {
       lastTimeEmitRef.current = now;
       const t = audio.currentTime;
       const d = audio.duration || 0;
+      // Smooth crossfade out before track ends when enabled in EQ
+      const cf = crossfadeSecRef.current;
+      if (
+        cf > 0 &&
+        d > cf + 2 &&
+        !sleepEndOfTrackRef.current &&
+        repeatRef.current !== 'one' &&
+        !crossfadeTriggeredRef.current &&
+        d - t <= cf &&
+        d - t > 0.2 &&
+        !audio.paused
+      ) {
+        crossfadeTriggeredRef.current = true;
+        const eq = eqRef.current;
+        if (eq && eq.isReady()) {
+          eq.fadeToAndThen(0, Math.min(cf * 1000, (d - t) * 900), () => {
+            next(false);
+          });
+        }
+      }
       setState((s) =>
         Math.abs(s.currentTime - t) < 0.08 && s.duration === d
           ? s
@@ -473,6 +514,9 @@ export function usePlayer(onTracksChanged: () => void) {
     toggleShuffle,
     applyEq,
     getAnalyser,
+    getInputAnalyser,
+    getStereoAnalysers,
+    getDynamicsReduction,
     sleepRemaining,
     sleepEndOfTrack,
     setSleepTimer,

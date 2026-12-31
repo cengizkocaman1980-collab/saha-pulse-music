@@ -1,5 +1,121 @@
 export type EqBandCount = 10 | 20 | 30;
 export type EqTabMode = 'presets' | 'custom';
+export type EqThemeId =
+  | 'studio'
+  | 'amp'
+  | 'spectrum'
+  | 'fader'
+  | 'quicklist'
+  | 'prolimiter'
+  | 'orchestra';
+export type EqMaxBoostDb = 'auto' | 6 | 12 | 15;
+
+export type OrchestraInstrumentId =
+  | 'davul'
+  | 'trampet'
+  | 'zil'
+  | 'basgitar'
+  | 'piyano'
+  | 'flut'
+  | 'gitar'
+  | 'vokal'
+  | 'keman';
+
+export type OrchestraLevels = Record<OrchestraInstrumentId, number>;
+
+export interface OrchestraInstrumentSpec {
+  id: OrchestraInstrumentId;
+  label: string;
+  row: 'back' | 'mid' | 'front';
+  bands: Array<{ minHz: number; maxHz: number; weight: number }>;
+  meterRange: [number, number]; // normalized frequency bin fraction [0..1]
+}
+
+export const ORCHESTRA_INSTRUMENTS: OrchestraInstrumentSpec[] = [
+  // Back row (Ritim & Parlaklık)
+  {
+    id: 'davul',
+    label: 'Davul',
+    row: 'back',
+    bands: [{ minHz: 30, maxHz: 110, weight: 1 }],
+    meterRange: [0.0, 0.08],
+  },
+  {
+    id: 'trampet',
+    label: 'Trampet',
+    row: 'back',
+    bands: [
+      { minHz: 150, maxHz: 240, weight: 0.75 },
+      { minHz: 2200, maxHz: 4200, weight: 0.7 },
+    ],
+    meterRange: [0.08, 0.25],
+  },
+  {
+    id: 'zil',
+    label: 'Zil',
+    row: 'back',
+    bands: [{ minHz: 7000, maxHz: 20000, weight: 1 }],
+    meterRange: [0.58, 0.96],
+  },
+  // Middle row (Gövde & Armoni)
+  {
+    id: 'basgitar',
+    label: 'Bas Gitar',
+    row: 'mid',
+    bands: [{ minHz: 55, maxHz: 220, weight: 1 }],
+    meterRange: [0.03, 0.14],
+  },
+  {
+    id: 'piyano',
+    label: 'Piyano',
+    row: 'mid',
+    bands: [{ minHz: 230, maxHz: 2200, weight: 0.9 }],
+    meterRange: [0.14, 0.36],
+  },
+  {
+    id: 'flut',
+    label: 'Flüt',
+    row: 'mid',
+    bands: [{ minHz: 1400, maxHz: 5500, weight: 0.9 }],
+    meterRange: [0.34, 0.56],
+  },
+  // Front row (Solo & Melodi)
+  {
+    id: 'gitar',
+    label: 'Gitar',
+    row: 'front',
+    bands: [{ minHz: 480, maxHz: 3200, weight: 0.9 }],
+    meterRange: [0.18, 0.42],
+  },
+  {
+    id: 'vokal',
+    label: 'Vokal',
+    row: 'front',
+    bands: [{ minHz: 950, maxHz: 4200, weight: 1 }],
+    meterRange: [0.24, 0.48],
+  },
+  {
+    id: 'keman',
+    label: 'Keman',
+    row: 'front',
+    bands: [{ minHz: 1900, maxHz: 6800, weight: 0.95 }],
+    meterRange: [0.38, 0.68],
+  },
+];
+
+export function createDefaultOrchestraLevels(): OrchestraLevels {
+  return {
+    davul: 0,
+    trampet: 0,
+    zil: 0,
+    basgitar: 0,
+    piyano: 0,
+    flut: 0,
+    gitar: 0,
+    vokal: 0,
+    keman: 0,
+  };
+}
 
 export interface EqBandSpec {
   freq: number;
@@ -92,13 +208,69 @@ export const EQ_PRESET_LIST: EqPresetDef[] = [
   { id: 'elektronik', label: 'Elektronik', gains10: [5, 4, 2, 0, -2, 0, 1, 3, 4, 5] },
 ];
 
+export interface EqThemeDef {
+  id: EqThemeId;
+  name: string;
+  description: string;
+}
+
+export const EQ_THEME_LIST: EqThemeDef[] = [
+  {
+    id: 'studio',
+    name: 'Saha Stüdyo',
+    description: '3D cam sürgüler + 3 pot + hızlı % tuşları + Limiter',
+  },
+  {
+    id: 'amp',
+    name: 'Amfi Efektleri',
+    description: 'Sürgüler | Amfi çift yüzlü, büyük potlar + Sol/Sağ LED metre',
+  },
+  {
+    id: 'spectrum',
+    name: 'Canlı Spektrum',
+    description: 'Gerçek zamanlı frekans spektrumu üstü tam ekran sürgüler',
+  },
+  {
+    id: 'fader',
+    name: 'Dikey Güç Kızak',
+    description: 'Dev 3D dikey güç kızağı, parçalı LED bar ve hızlı % sütunu',
+  },
+  {
+    id: 'quicklist',
+    name: 'Hızlı Liste & LED',
+    description: 'Açılır profil listesi, LED sürgüler, dikey VU metre ve Süper Bas',
+  },
+  {
+    id: 'prolimiter',
+    name: 'Pro Limiter & Dalga',
+    description: 'Çift Limiter / Kompresör modülü ve canlı ÖNCE | SONRA dalga',
+  },
+  {
+    id: 'orchestra',
+    name: 'Orkestra Sahnesi',
+    description: '9 etkileşimli enstrüman, sahne spotu ve canlı akustik kontrolü',
+  },
+];
+
 export interface CustomEqPreset {
   id: string;
   name: string;
   bandCount: EqBandCount;
   gains: number[];
-  preampDb?: number;
-  bassBoostDb?: number;
+  bassBoost: number;
+  virtualizer: number;
+  volumePercent: number;
+  reverb: number;
+  surround3d: boolean;
+  trebleBoost: number;
+  balance: number;
+  crossfadeSec: number;
+  limiter: boolean;
+  superBass?: boolean;
+  compressorEnabled?: boolean;
+  compressorThreshold?: number;
+  limiterThreshold?: number;
+  orchestraLevels?: OrchestraLevels;
   createdAt: number;
   updatedAt: number;
 }
@@ -110,21 +282,124 @@ export interface EqSettings {
   activePresetId: string;
   isDirty: boolean;
   gains: number[];
-  preampDb: number;
-  bassBoostDb: number;
+  bassBoost: number;        // 0..100 -> 0..+12 dB
+  virtualizer: number;      // 0..100
+  volumePercent: number;    // 0..maxBoostPercent
+  reverb: number;           // 0..100 (Kuru -> Oda -> Salon -> Konser)
+  surround3d: boolean;
+  trebleBoost: number;      // 0..100 -> 0..+8 dB
+  balance: number;          // -100..+100 (-1..+1 pan)
+  crossfadeSec: number;     // 0..10
+  limiter: boolean;
+  limiterThreshold: number; // -24..0 dB
+  compressorEnabled: boolean;
+  compressorThreshold: number; // -24..0 dB
+  superBass: boolean;       // +6 dB sub-bass + auto limiter protection
+  orchestraLevels: OrchestraLevels;
+  maxBoostDb: EqMaxBoostDb;
+  autoEnableOnStart: boolean;
+}
+
+export interface EqBackupPayload {
+  app: 'saha-music';
+  version: 2;
+  exportedAt: number;
+  theme: EqThemeId;
+  settings: EqSettings;
+  presets: CustomEqPreset[];
 }
 
 export const EQ_SETTINGS_KEY = 'sp_music_eq_settings';
 export const EQ_CUSTOM_PRESETS_KEY = 'sp_music_eq_presets';
-const RAMP_TC = 0.025; // 25ms smooth exponential transition (click-free Web Audio updates)
+export const EQ_THEME_KEY = 'sp_music_eq_theme';
+const RAMP_TC = 0.025; // 25ms click-free transition
 
-// Singleton AudioContext & per-element MediaElementAudioSourceNode cache (zero duplicate graphs)
 let sharedAudioCtx: AudioContext | null = null;
 const sourceNodeCache = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
+
+function clamp(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, value));
+}
 
 function clampDb(value: number, min = -12, max = 12): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(min, Math.min(max, Math.round(value * 2) / 2));
+}
+
+export function getMaxVolumePercent(maxBoostDb: EqMaxBoostDb): number {
+  switch (maxBoostDb) {
+    case 6:
+      return 200;
+    case 12:
+      return 400;
+    case 15:
+      return 560;
+    default:
+      return 180;
+  }
+}
+
+export function getReverbStageLabel(reverb: number): string {
+  if (reverb < 10) return 'Kuru';
+  if (reverb < 40) return 'Oda';
+  if (reverb < 75) return 'Salon';
+  return 'Konser';
+}
+
+export function volumePercentToDb(pct: number): string {
+  if (pct <= 0) return '−∞ dB';
+  const db = 20 * Math.log10(pct / 100);
+  const rounded = Math.round(db * 10) / 10;
+  if (rounded > 0) return `+${rounded.toFixed(rounded % 1 === 0 ? 0 : 1)} dB`;
+  return `${rounded.toFixed(rounded % 1 === 0 ? 0 : 1)} dB`;
+}
+
+/**
+ * Computes effective EQ band gains from the 9 interactive Orchestra Stage instrument levels,
+ * clamped safely inside [-12, +12] dB.
+ */
+export function computeOrchestraBandGains(
+  levels: OrchestraLevels,
+  bandCount: EqBandCount
+): number[] {
+  const specs = EQ_BAND_SPECS[bandCount];
+  return specs.map((spec) => {
+    let acc = 0;
+    for (const inst of ORCHESTRA_INSTRUMENTS) {
+      const lv = levels[inst.id] ?? 0;
+      if (lv === 0) continue;
+      let hitWeight = 0;
+      for (const range of inst.bands) {
+        if (spec.freq >= range.minHz && spec.freq <= range.maxHz) {
+          hitWeight = Math.max(hitWeight, range.weight);
+        } else {
+          // Soft skirt roll-off for musical smoothness
+          const logFreq = Math.log10(spec.freq);
+          const logMin = Math.log10(range.minHz);
+          const logMax = Math.log10(range.maxHz);
+          const dist = Math.min(Math.abs(logFreq - logMin), Math.abs(logFreq - logMax));
+          if (dist < 0.22) {
+            hitWeight = Math.max(hitWeight, range.weight * (1 - dist / 0.22) * 0.45);
+          }
+        }
+      }
+      acc += lv * hitWeight;
+    }
+    return clampDb(acc, -12, 12);
+  });
+}
+
+function normalizeOrchestraLevels(raw?: Partial<OrchestraLevels>): OrchestraLevels {
+  const def = createDefaultOrchestraLevels();
+  if (!raw || typeof raw !== 'object') return def;
+  for (const inst of ORCHESTRA_INSTRUMENTS) {
+    const val = raw[inst.id];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      def[inst.id] = clampDb(val, -6, 10);
+    }
+  }
+  return def;
 }
 
 function getQForBandCount(bandCount: EqBandCount): number {
@@ -154,10 +429,24 @@ function getSharedAudioContext(): AudioContext | null {
   }
 }
 
-/**
- * Smooth log-frequency linear interpolation between any two band counts (e.g. 10 <-> 20 <-> 30)
- * so the audible EQ curve stays faithfully intact when changing resolution.
- */
+function createReverbImpulse(ctx: AudioContext, durationSec = 1.65, decay = 2.6): AudioBuffer {
+  const sampleRate = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(sampleRate * durationSec));
+  const buffer = ctx.createBuffer(2, length, sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    let prev = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const env = Math.pow(1 - t, decay);
+      const white = Math.random() * 2 - 1;
+      prev = prev * 0.58 + white * 0.42;
+      data[i] = prev * env * (i < 160 ? i / 160 : 1);
+    }
+  }
+  return buffer;
+}
+
 export function interpolateGains(
   sourceGains: number[],
   sourceCount: number,
@@ -173,7 +462,6 @@ export function interpolateGains(
   const dstSpecs = EQ_BAND_SPECS[targetCount];
 
   if (!srcSpecs || sourceGains.length !== srcSpecs.length) {
-    // Generic normalized index interpolation
     const lastSrc = Math.max(1, sourceGains.length - 1);
     return dstSpecs.map((_, idx) => {
       const pos = (idx / Math.max(1, targetCount - 1)) * lastSrc;
@@ -215,8 +503,100 @@ export function createDefaultEqSettings(): EqSettings {
     activePresetId: 'duz',
     isDirty: false,
     gains: [...EQ_PRESET_LIST[0].gains10],
-    preampDb: 0,
-    bassBoostDb: 0,
+    bassBoost: 0,
+    virtualizer: 0,
+    volumePercent: 100,
+    reverb: 0,
+    surround3d: false,
+    trebleBoost: 0,
+    balance: 0,
+    crossfadeSec: 0,
+    limiter: true,
+    limiterThreshold: -1.5,
+    compressorEnabled: false,
+    compressorThreshold: -12,
+    superBass: false,
+    orchestraLevels: createDefaultOrchestraLevels(),
+    maxBoostDb: 'auto',
+    autoEnableOnStart: false,
+  };
+}
+
+function normalizeMaxBoostDb(value: unknown): EqMaxBoostDb {
+  if (value === 6 || value === 12 || value === 15) return value;
+  return 'auto';
+}
+
+function normalizeThemeId(value: unknown): EqThemeId {
+  switch (value) {
+    case 'amp':
+    case 'spectrum':
+    case 'fader':
+    case 'quicklist':
+    case 'prolimiter':
+    case 'orchestra':
+    case 'studio':
+      return value;
+    default:
+      return 'studio';
+  }
+}
+
+export function normalizeEqSettings(raw: Partial<EqSettings> & { bassBoostDb?: number }): EqSettings {
+  const bandCount: EqBandCount =
+    raw.bandCount === 20 || raw.bandCount === 30 ? raw.bandCount : 10;
+  const activeTab: EqTabMode = raw.activeTab === 'custom' ? 'custom' : 'presets';
+  const activePresetId =
+    typeof raw.activePresetId === 'string' && raw.activePresetId
+      ? raw.activePresetId
+      : 'duz';
+  const gains =
+    Array.isArray(raw.gains) && raw.gains.length > 0
+      ? interpolateGains(
+          raw.gains.map((g) => Number(g) || 0),
+          raw.gains.length,
+          bandCount
+        )
+      : getPresetGains(activePresetId, bandCount);
+  const maxBoostDb = normalizeMaxBoostDb(raw.maxBoostDb);
+  const maxPct = getMaxVolumePercent(maxBoostDb);
+
+  const legacyBass =
+    typeof raw.bassBoost !== 'number' && typeof raw.bassBoostDb === 'number'
+      ? Math.round((raw.bassBoostDb / 12) * 100)
+      : 0;
+
+  return {
+    enabled: Boolean(raw.enabled),
+    bandCount,
+    activeTab,
+    activePresetId,
+    isDirty: Boolean(raw.isDirty),
+    gains,
+    bassBoost: Math.round(clamp(Number(raw.bassBoost ?? legacyBass), 0, 100)),
+    virtualizer: Math.round(clamp(Number(raw.virtualizer ?? 0), 0, 100)),
+    volumePercent: Math.round(
+      clamp(
+        typeof raw.volumePercent === 'number' && Number.isFinite(raw.volumePercent)
+          ? raw.volumePercent
+          : 100,
+        0,
+        maxPct
+      )
+    ),
+    reverb: Math.round(clamp(Number(raw.reverb ?? 0), 0, 100)),
+    surround3d: Boolean(raw.surround3d),
+    trebleBoost: Math.round(clamp(Number(raw.trebleBoost ?? 0), 0, 100)),
+    balance: Math.round(clamp(Number(raw.balance ?? 0), -100, 100)),
+    crossfadeSec: Math.round(clamp(Number(raw.crossfadeSec ?? 0), 0, 10)),
+    limiter: raw.limiter === undefined ? true : Boolean(raw.limiter),
+    limiterThreshold: clampDb(Number(raw.limiterThreshold ?? -1.5), -24, 0),
+    compressorEnabled: Boolean(raw.compressorEnabled),
+    compressorThreshold: clampDb(Number(raw.compressorThreshold ?? -12), -24, 0),
+    superBass: Boolean(raw.superBass),
+    orchestraLevels: normalizeOrchestraLevels(raw.orchestraLevels),
+    maxBoostDb,
+    autoEnableOnStart: Boolean(raw.autoEnableOnStart),
   };
 }
 
@@ -224,38 +604,12 @@ export function loadEqSettings(): EqSettings {
   try {
     const raw = localStorage.getItem(EQ_SETTINGS_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<EqSettings>;
-      const bandCount: EqBandCount =
-        parsed.bandCount === 20 || parsed.bandCount === 30 ? parsed.bandCount : 10;
-      const activeTab: EqTabMode = parsed.activeTab === 'custom' ? 'custom' : 'presets';
-      const activePresetId =
-        typeof parsed.activePresetId === 'string' && parsed.activePresetId
-          ? parsed.activePresetId
-          : 'duz';
-      const gains =
-        Array.isArray(parsed.gains) && parsed.gains.length > 0
-          ? interpolateGains(
-              parsed.gains.map((g) => Number(g) || 0),
-              parsed.gains.length,
-              bandCount
-            )
-          : getPresetGains(activePresetId, bandCount);
-      return {
-        enabled: Boolean(parsed.enabled),
-        bandCount,
-        activeTab,
-        activePresetId,
-        isDirty: Boolean(parsed.isDirty),
-        gains,
-        preampDb:
-          typeof parsed.preampDb === 'number' && Number.isFinite(parsed.preampDb)
-            ? clampDb(parsed.preampDb, -6, 6)
-            : 0,
-        bassBoostDb:
-          typeof parsed.bassBoostDb === 'number' && Number.isFinite(parsed.bassBoostDb)
-            ? clampDb(parsed.bassBoostDb, 0, 8)
-            : 0,
-      };
+      const parsed = JSON.parse(raw) as Partial<EqSettings> & { bassBoostDb?: number };
+      const normalized = normalizeEqSettings(parsed);
+      if (normalized.autoEnableOnStart && !normalized.enabled) {
+        return { ...normalized, enabled: true };
+      }
+      return normalized;
     }
   } catch {
     // ignore corrupt storage
@@ -271,6 +625,22 @@ export function saveEqSettings(settings: EqSettings): void {
   }
 }
 
+export function loadEqTheme(): EqThemeId {
+  try {
+    return normalizeThemeId(localStorage.getItem(EQ_THEME_KEY));
+  } catch {
+    return 'studio';
+  }
+}
+
+export function saveEqTheme(theme: EqThemeId): void {
+  try {
+    localStorage.setItem(EQ_THEME_KEY, theme);
+  } catch {
+    // ignore
+  }
+}
+
 export function loadCustomEqPresets(): CustomEqPreset[] {
   try {
     const raw = localStorage.getItem(EQ_CUSTOM_PRESETS_KEY);
@@ -279,7 +649,7 @@ export function loadCustomEqPresets(): CustomEqPreset[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter(
-        (item): item is CustomEqPreset =>
+        (item): item is Partial<CustomEqPreset> & { id: string; name: string; gains: number[] } =>
           item &&
           typeof item.id === 'string' &&
           typeof item.name === 'string' &&
@@ -297,14 +667,22 @@ export function loadCustomEqPresets(): CustomEqPreset[] {
             item.gains.length,
             bandCount
           ),
-          preampDb:
-            typeof item.preampDb === 'number' && Number.isFinite(item.preampDb)
-              ? clampDb(item.preampDb, -6, 6)
-              : 0,
-          bassBoostDb:
-            typeof item.bassBoostDb === 'number' && Number.isFinite(item.bassBoostDb)
-              ? clampDb(item.bassBoostDb, 0, 8)
-              : 0,
+          bassBoost: Math.round(clamp(Number(item.bassBoost ?? 0), 0, 100)),
+          virtualizer: Math.round(clamp(Number(item.virtualizer ?? 0), 0, 100)),
+          volumePercent: Math.round(clamp(Number(item.volumePercent ?? 100), 0, 560)),
+          reverb: Math.round(clamp(Number(item.reverb ?? 0), 0, 100)),
+          surround3d: Boolean(item.surround3d),
+          trebleBoost: Math.round(clamp(Number(item.trebleBoost ?? 0), 0, 100)),
+          balance: Math.round(clamp(Number(item.balance ?? 0), -100, 100)),
+          crossfadeSec: Math.round(clamp(Number(item.crossfadeSec ?? 0), 0, 10)),
+          limiter: item.limiter === undefined ? true : Boolean(item.limiter),
+          superBass: Boolean(item.superBass),
+          compressorEnabled: Boolean(item.compressorEnabled),
+          compressorThreshold: clampDb(Number(item.compressorThreshold ?? -12), -24, 0),
+          limiterThreshold: clampDb(Number(item.limiterThreshold ?? -1.5), -24, 0),
+          orchestraLevels: item.orchestraLevels
+            ? normalizeOrchestraLevels(item.orchestraLevels)
+            : undefined,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
           updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
         };
@@ -322,31 +700,111 @@ export function saveCustomEqPresets(list: CustomEqPreset[]): void {
   }
 }
 
-/**
- * Automatic anti-clipping headroom trim combined with optional user preamp gain.
- */
-function computePreampGain(settings: EqSettings): number {
-  const userDb = settings.enabled ? settings.preampDb : 0;
-  if (!settings.enabled) {
-    return 0.94;
+export function createEqBackupJson(): string {
+  const payload: EqBackupPayload = {
+    app: 'saha-music',
+    version: 2,
+    exportedAt: Date.now(),
+    theme: loadEqTheme(),
+    settings: loadEqSettings(),
+    presets: loadCustomEqPresets(),
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseEqBackupJson(rawText: string): {
+  theme: EqThemeId;
+  settings: EqSettings;
+  presets: CustomEqPreset[];
+} {
+  const parsed = JSON.parse(rawText) as Partial<EqBackupPayload>;
+  if (!parsed || typeof parsed !== 'object' || !parsed.settings) {
+    throw new Error('Geçersiz yedek dosyası.');
   }
+  const theme = normalizeThemeId(parsed.theme);
+  const settings = normalizeEqSettings(parsed.settings);
+  const presets = Array.isArray(parsed.presets)
+    ? parsed.presets
+        .filter(
+          (item): item is CustomEqPreset =>
+            Boolean(item) &&
+            typeof item.id === 'string' &&
+            typeof item.name === 'string' &&
+            Array.isArray(item.gains)
+        )
+        .map((item) => {
+          const bandCount: EqBandCount =
+            item.bandCount === 20 || item.bandCount === 30 ? item.bandCount : 10;
+          return {
+            id: item.id,
+            name: item.name.trim(),
+            bandCount,
+            gains: interpolateGains(
+              item.gains.map((g) => Number(g) || 0),
+              item.gains.length,
+              bandCount
+            ),
+            bassBoost: Math.round(clamp(Number(item.bassBoost ?? 0), 0, 100)),
+            virtualizer: Math.round(clamp(Number(item.virtualizer ?? 0), 0, 100)),
+            volumePercent: Math.round(clamp(Number(item.volumePercent ?? 100), 0, 560)),
+            reverb: Math.round(clamp(Number(item.reverb ?? 0), 0, 100)),
+            surround3d: Boolean(item.surround3d),
+            trebleBoost: Math.round(clamp(Number(item.trebleBoost ?? 0), 0, 100)),
+            balance: Math.round(clamp(Number(item.balance ?? 0), -100, 100)),
+            crossfadeSec: Math.round(clamp(Number(item.crossfadeSec ?? 0), 0, 10)),
+            limiter: item.limiter === undefined ? true : Boolean(item.limiter),
+            superBass: Boolean(item.superBass),
+            compressorEnabled: Boolean(item.compressorEnabled),
+            compressorThreshold: clampDb(Number(item.compressorThreshold ?? -12), -24, 0),
+            limiterThreshold: clampDb(Number(item.limiterThreshold ?? -1.5), -24, 0),
+            orchestraLevels: item.orchestraLevels
+              ? normalizeOrchestraLevels(item.orchestraLevels)
+              : undefined,
+            createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
+            updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
+          };
+        })
+    : [];
+  return { theme, settings, presets };
+}
+
+function computePreampTrim(settings: EqSettings): number {
+  if (!settings.enabled) return 0.96;
   const maxBandBoost = settings.gains.reduce((m, g) => Math.max(m, g), 0);
-  const effectiveBoost = Math.max(maxBandBoost, settings.bassBoostDb * 0.85);
-  const autoTrimDb = effectiveBoost > 0 ? -Math.min(8.5, effectiveBoost * 0.56) : 0;
-  const totalDb = userDb + autoTrimDb;
-  return Math.max(0.28, Math.min(1.5, Math.pow(10, totalDb / 20) * 0.94));
+  const bassDb = (settings.bassBoost / 100) * 12 + (settings.superBass ? 6 : 0);
+  const trebleDb = (settings.trebleBoost / 100) * 8;
+  const peak = Math.max(maxBandBoost, bassDb * 0.65, trebleDb * 0.45);
+  const trimDb = peak > 0 ? -Math.min(7.5, peak * 0.46) : 0;
+  return Math.max(0.36, Math.pow(10, trimDb / 20) * 0.96);
 }
 
 export class Equalizer {
   private ctx: AudioContext | null = null;
   private source: MediaElementAudioSourceNode | null = null;
-  private preamp: GainNode | null = null;
-  private bassBoost: BiquadFilterNode | null = null;
+  private inputTrim: GainNode | null = null;
+  private inputAnalyser: AnalyserNode | null = null;
+  private bassBoostNode: BiquadFilterNode | null = null;
+  private trebleBoostNode: BiquadFilterNode | null = null;
   private filters: BiquadFilterNode[] = [];
   private activeBandCount: EqBandCount = 10;
+  private panner: StereoPannerNode | null = null;
+  private dryGain: GainNode | null = null;
+  private reverbNode: ConvolverNode | null = null;
+  private reverbGain: GainNode | null = null;
+  private delayL: DelayNode | null = null;
+  private delayR: DelayNode | null = null;
+  private spatialPanL: StereoPannerNode | null = null;
+  private spatialPanR: StereoPannerNode | null = null;
+  private spatialGain: GainNode | null = null;
+  private mixBus: GainNode | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
+  private boostGain: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
+  private splitter: ChannelSplitterNode | null = null;
+  private analyserL: AnalyserNode | null = null;
+  private analyserR: AnalyserNode | null = null;
   private settings: EqSettings;
   private connected = false;
   private targetMasterVolume = 1;
@@ -358,13 +816,12 @@ export class Equalizer {
 
   private rebuildFilterChain(bandCount: EqBandCount): void {
     const ctx = this.ctx;
-    const bassBoost = this.bassBoost;
-    const limiter = this.limiter;
-    if (!ctx || !bassBoost || !limiter) return;
+    const trebleNode = this.trebleBoostNode;
+    const panner = this.panner;
+    if (!ctx || !trebleNode || !panner) return;
 
-    // Disconnect old filters safely
     try {
-      bassBoost.disconnect();
+      trebleNode.disconnect();
     } catch {
       // ignore
     }
@@ -378,7 +835,7 @@ export class Equalizer {
 
     const specs = EQ_BAND_SPECS[bandCount];
     const q = getQForBandCount(bandCount);
-    let node: AudioNode = bassBoost;
+    let node: AudioNode = trebleNode;
 
     this.filters = specs.map((spec, i) => {
       const filter = ctx.createBiquadFilter();
@@ -393,14 +850,10 @@ export class Equalizer {
       return filter;
     });
 
-    node.connect(limiter);
+    node.connect(panner);
     this.activeBandCount = bandCount;
   }
 
-  /**
-   * Clean single signal chain:
-   * source -> preamp -> bassBoost (lowshelf 80Hz) -> EQ filters (10/20/30) -> limiter -> masterGain -> analyser -> destination
-   */
   ensure(): boolean {
     if (this.connected && this.ctx && this.ctx.state !== 'closed') {
       return true;
@@ -424,25 +877,122 @@ export class Equalizer {
       }
       this.source = source;
 
-      const preamp = ctx.createGain();
-      preamp.gain.setValueAtTime(computePreampGain(this.settings), ctx.currentTime);
-      this.preamp = preamp;
+      // Raw input analyser for Theme 6 "ÖNCE | SONRA" oscilloscope
+      const inputAnalyser = ctx.createAnalyser();
+      inputAnalyser.fftSize = 256;
+      inputAnalyser.smoothingTimeConstant = 0.72;
+      this.inputAnalyser = inputAnalyser;
 
-      const bassBoost = ctx.createBiquadFilter();
-      bassBoost.type = 'lowshelf';
-      bassBoost.frequency.setValueAtTime(80, ctx.currentTime);
-      bassBoost.gain.setValueAtTime(
-        this.settings.enabled ? this.settings.bassBoostDb : 0,
+      const inputTrim = ctx.createGain();
+      inputTrim.gain.setValueAtTime(computePreampTrim(this.settings), ctx.currentTime);
+      this.inputTrim = inputTrim;
+
+      const bassBoostNode = ctx.createBiquadFilter();
+      bassBoostNode.type = 'lowshelf';
+      bassBoostNode.frequency.setValueAtTime(90, ctx.currentTime);
+      const bassDb = this.settings.enabled
+        ? Math.min(18, (this.settings.bassBoost / 100) * 12 + (this.settings.superBass ? 6 : 0))
+        : 0;
+      bassBoostNode.gain.setValueAtTime(bassDb, ctx.currentTime);
+      this.bassBoostNode = bassBoostNode;
+
+      const trebleBoostNode = ctx.createBiquadFilter();
+      trebleBoostNode.type = 'highshelf';
+      trebleBoostNode.frequency.setValueAtTime(8000, ctx.currentTime);
+      trebleBoostNode.gain.setValueAtTime(
+        this.settings.enabled ? (this.settings.trebleBoost / 100) * 8 : 0,
         ctx.currentTime
       );
-      this.bassBoost = bassBoost;
+      this.trebleBoostNode = trebleBoostNode;
 
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(
+        this.settings.enabled ? clamp(this.settings.balance / 100, -1, 1) : 0,
+        ctx.currentTime
+      );
+      this.panner = panner;
+
+      const mixBus = ctx.createGain();
+      mixBus.gain.setValueAtTime(1, ctx.currentTime);
+      this.mixBus = mixBus;
+
+      const dryGain = ctx.createGain();
+      dryGain.gain.setValueAtTime(1, ctx.currentTime);
+      this.dryGain = dryGain;
+
+      const reverbNode = ctx.createConvolver();
+      reverbNode.buffer = createReverbImpulse(ctx);
+      this.reverbNode = reverbNode;
+
+      const reverbGain = ctx.createGain();
+      reverbGain.gain.setValueAtTime(
+        this.settings.enabled ? (this.settings.reverb / 100) * 0.42 : 0,
+        ctx.currentTime
+      );
+      this.reverbGain = reverbGain;
+
+      const delayL = ctx.createDelay(0.05);
+      delayL.delayTime.setValueAtTime(0.009, ctx.currentTime);
+      const delayR = ctx.createDelay(0.05);
+      delayR.delayTime.setValueAtTime(0.015, ctx.currentTime);
+      const spatialPanL = ctx.createStereoPanner();
+      spatialPanL.pan.setValueAtTime(-0.85, ctx.currentTime);
+      const spatialPanR = ctx.createStereoPanner();
+      spatialPanR.pan.setValueAtTime(0.85, ctx.currentTime);
+      const spatialGain = ctx.createGain();
+      const spatialAmt = this.settings.enabled
+        ? Math.min(0.45, (this.settings.virtualizer / 100) * 0.28 + (this.settings.surround3d ? 0.17 : 0))
+        : 0;
+      spatialGain.gain.setValueAtTime(spatialAmt, ctx.currentTime);
+
+      this.delayL = delayL;
+      this.delayR = delayR;
+      this.spatialPanL = spatialPanL;
+      this.spatialPanR = spatialPanR;
+      this.spatialGain = spatialGain;
+
+      // Soft dynamics compressor (Theme 6 "KOMPRESÖR")
+      const compressor = ctx.createDynamicsCompressor();
+      if (this.settings.enabled && this.settings.compressorEnabled) {
+        compressor.threshold.setValueAtTime(this.settings.compressorThreshold, ctx.currentTime);
+        compressor.knee.setValueAtTime(18, ctx.currentTime);
+        compressor.ratio.setValueAtTime(4, ctx.currentTime);
+        compressor.attack.setValueAtTime(0.015, ctx.currentTime);
+        compressor.release.setValueAtTime(0.18, ctx.currentTime);
+      } else {
+        compressor.threshold.setValueAtTime(0, ctx.currentTime);
+        compressor.knee.setValueAtTime(0, ctx.currentTime);
+        compressor.ratio.setValueAtTime(1, ctx.currentTime);
+        compressor.attack.setValueAtTime(0.015, ctx.currentTime);
+        compressor.release.setValueAtTime(0.18, ctx.currentTime);
+      }
+      this.compressor = compressor;
+
+      const boostGain = ctx.createGain();
+      const maxPct = getMaxVolumePercent(this.settings.maxBoostDb);
+      const boostRatio = this.settings.enabled
+        ? clamp(this.settings.volumePercent, 0, maxPct) / 100
+        : 1;
+      boostGain.gain.setValueAtTime(boostRatio, ctx.currentTime);
+      this.boostGain = boostGain;
+
+      // Peak limiter (Theme 6 "LİMİTER" + auto-protect when superBass is ON)
       const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.setValueAtTime(-2, ctx.currentTime);
-      limiter.knee.setValueAtTime(6, ctx.currentTime);
-      limiter.ratio.setValueAtTime(12, ctx.currentTime);
-      limiter.attack.setValueAtTime(0.003, ctx.currentTime);
-      limiter.release.setValueAtTime(0.15, ctx.currentTime);
+      const limiterActive =
+        this.settings.enabled && (this.settings.limiter || this.settings.superBass);
+      if (limiterActive) {
+        limiter.threshold.setValueAtTime(this.settings.limiterThreshold, ctx.currentTime);
+        limiter.knee.setValueAtTime(2, ctx.currentTime);
+        limiter.ratio.setValueAtTime(20, ctx.currentTime);
+        limiter.attack.setValueAtTime(0.002, ctx.currentTime);
+        limiter.release.setValueAtTime(0.12, ctx.currentTime);
+      } else {
+        limiter.threshold.setValueAtTime(0, ctx.currentTime);
+        limiter.knee.setValueAtTime(0, ctx.currentTime);
+        limiter.ratio.setValueAtTime(1, ctx.currentTime);
+        limiter.attack.setValueAtTime(0.003, ctx.currentTime);
+        limiter.release.setValueAtTime(0.1, ctx.currentTime);
+      }
       this.limiter = limiter;
 
       const masterGain = ctx.createGain();
@@ -450,16 +1000,54 @@ export class Equalizer {
       this.masterGain = masterGain;
 
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 128;
+      analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.78;
       this.analyser = analyser;
 
-      source.connect(preamp);
-      preamp.connect(bassBoost);
+      const splitter = ctx.createChannelSplitter(2);
+      const analyserL = ctx.createAnalyser();
+      analyserL.fftSize = 128;
+      analyserL.smoothingTimeConstant = 0.72;
+      const analyserR = ctx.createAnalyser();
+      analyserR.fftSize = 128;
+      analyserR.smoothingTimeConstant = 0.72;
+      this.splitter = splitter;
+      this.analyserL = analyserL;
+      this.analyserR = analyserR;
+
+      // Connect graph cleanly
+      source.connect(inputAnalyser);
+      source.connect(inputTrim);
+      inputTrim.connect(bassBoostNode);
+      bassBoostNode.connect(trebleBoostNode);
       this.rebuildFilterChain(this.settings.bandCount);
+
+      panner.connect(dryGain);
+      dryGain.connect(mixBus);
+
+      panner.connect(reverbNode);
+      reverbNode.connect(reverbGain);
+      reverbGain.connect(mixBus);
+
+      panner.connect(delayL);
+      delayL.connect(spatialPanL);
+      spatialPanL.connect(spatialGain);
+      panner.connect(delayR);
+      delayR.connect(spatialPanR);
+      spatialPanR.connect(spatialGain);
+      spatialGain.connect(mixBus);
+
+      mixBus.connect(compressor);
+      compressor.connect(boostGain);
+      boostGain.connect(limiter);
       limiter.connect(masterGain);
+
       masterGain.connect(analyser);
       analyser.connect(ctx.destination);
+
+      masterGain.connect(splitter);
+      splitter.connect(analyserL, 0);
+      splitter.connect(analyserR, 1);
 
       this.audio.volume = 1;
       this.audio.muted = false;
@@ -467,12 +1055,25 @@ export class Equalizer {
       return true;
     } catch {
       this.connected = false;
-      this.preamp = null;
-      this.bassBoost = null;
+      this.inputTrim = null;
+      this.inputAnalyser = null;
+      this.bassBoostNode = null;
+      this.trebleBoostNode = null;
       this.filters = [];
+      this.panner = null;
+      this.dryGain = null;
+      this.reverbNode = null;
+      this.reverbGain = null;
+      this.spatialGain = null;
+      this.mixBus = null;
+      this.compressor = null;
+      this.boostGain = null;
       this.limiter = null;
       this.masterGain = null;
       this.analyser = null;
+      this.splitter = null;
+      this.analyserL = null;
+      this.analyserR = null;
       return false;
     }
   }
@@ -483,6 +1084,21 @@ export class Equalizer {
 
   getAnalyser(): AnalyserNode | null {
     return this.analyser;
+  }
+
+  getInputAnalyser(): AnalyserNode | null {
+    return this.inputAnalyser;
+  }
+
+  getStereoAnalysers(): { left: AnalyserNode | null; right: AnalyserNode | null } {
+    return { left: this.analyserL, right: this.analyserR };
+  }
+
+  getDynamicsReduction(): { limiterReduction: number; compressorReduction: number } {
+    return {
+      limiterReduction: this.limiter?.reduction ?? 0,
+      compressorReduction: this.compressor?.reduction ?? 0,
+    };
   }
 
   resume(): void {
@@ -516,40 +1132,96 @@ export class Equalizer {
   }
 
   apply(settings: EqSettings): void {
-    const normalizedGains =
-      settings.gains.length === settings.bandCount
-        ? settings.gains.map((g) => clampDb(g))
-        : interpolateGains(settings.gains, settings.gains.length, settings.bandCount);
-
-    this.settings = {
-      ...settings,
-      gains: normalizedGains,
-      preampDb: clampDb(settings.preampDb ?? 0, -6, 6),
-      bassBoostDb: clampDb(settings.bassBoostDb ?? 0, 0, 8),
-    };
+    const normalized = normalizeEqSettings(settings);
+    this.settings = normalized;
 
     if (this.ctx && this.connected) {
       if (this.activeBandCount !== this.settings.bandCount) {
         this.rebuildFilterChain(this.settings.bandCount);
       }
       const now = this.ctx.currentTime;
-      if (this.preamp) {
-        this.preamp.gain.cancelScheduledValues(now);
-        this.preamp.gain.setTargetAtTime(computePreampGain(this.settings), now, RAMP_TC);
+      const on = this.settings.enabled;
+
+      if (this.inputTrim) {
+        this.inputTrim.gain.cancelScheduledValues(now);
+        this.inputTrim.gain.setTargetAtTime(computePreampTrim(this.settings), now, RAMP_TC);
       }
-      if (this.bassBoost) {
-        this.bassBoost.gain.cancelScheduledValues(now);
-        this.bassBoost.gain.setTargetAtTime(
-          this.settings.enabled ? this.settings.bassBoostDb : 0,
+      if (this.bassBoostNode) {
+        const bassDb = on
+          ? Math.min(18, (this.settings.bassBoost / 100) * 12 + (this.settings.superBass ? 6 : 0))
+          : 0;
+        this.bassBoostNode.gain.cancelScheduledValues(now);
+        this.bassBoostNode.gain.setTargetAtTime(bassDb, now, RAMP_TC);
+      }
+      if (this.trebleBoostNode) {
+        this.trebleBoostNode.gain.cancelScheduledValues(now);
+        this.trebleBoostNode.gain.setTargetAtTime(
+          on ? (this.settings.trebleBoost / 100) * 8 : 0,
           now,
           RAMP_TC
         );
       }
       this.filters.forEach((filter, i) => {
-        const nextGain = this.settings.enabled ? this.settings.gains[i] ?? 0 : 0;
+        const nextGain = on ? this.settings.gains[i] ?? 0 : 0;
         filter.gain.cancelScheduledValues(now);
         filter.gain.setTargetAtTime(nextGain, now, RAMP_TC);
       });
+      if (this.panner) {
+        this.panner.pan.cancelScheduledValues(now);
+        this.panner.pan.setTargetAtTime(
+          on ? clamp(this.settings.balance / 100, -1, 1) : 0,
+          now,
+          RAMP_TC
+        );
+      }
+      if (this.reverbGain) {
+        this.reverbGain.gain.cancelScheduledValues(now);
+        this.reverbGain.gain.setTargetAtTime(
+          on ? (this.settings.reverb / 100) * 0.42 : 0,
+          now,
+          RAMP_TC
+        );
+      }
+      if (this.spatialGain) {
+        const spatialAmt = on
+          ? Math.min(0.45, (this.settings.virtualizer / 100) * 0.28 + (this.settings.surround3d ? 0.17 : 0))
+          : 0;
+        this.spatialGain.gain.cancelScheduledValues(now);
+        this.spatialGain.gain.setTargetAtTime(spatialAmt, now, RAMP_TC);
+      }
+      if (this.compressor) {
+        if (on && this.settings.compressorEnabled) {
+          this.compressor.threshold.setTargetAtTime(this.settings.compressorThreshold, now, RAMP_TC);
+          this.compressor.knee.setTargetAtTime(18, now, RAMP_TC);
+          this.compressor.ratio.setTargetAtTime(4, now, RAMP_TC);
+          this.compressor.attack.setTargetAtTime(0.015, now, RAMP_TC);
+          this.compressor.release.setTargetAtTime(0.18, now, RAMP_TC);
+        } else {
+          this.compressor.threshold.setTargetAtTime(0, now, RAMP_TC);
+          this.compressor.knee.setTargetAtTime(0, now, RAMP_TC);
+          this.compressor.ratio.setTargetAtTime(1, now, RAMP_TC);
+        }
+      }
+      if (this.boostGain) {
+        const maxPct = getMaxVolumePercent(this.settings.maxBoostDb);
+        const boostRatio = on ? clamp(this.settings.volumePercent, 0, maxPct) / 100 : 1;
+        this.boostGain.gain.cancelScheduledValues(now);
+        this.boostGain.gain.setTargetAtTime(boostRatio, now, RAMP_TC);
+      }
+      if (this.limiter) {
+        const limiterActive = on && (this.settings.limiter || this.settings.superBass);
+        if (limiterActive) {
+          this.limiter.threshold.setTargetAtTime(this.settings.limiterThreshold, now, RAMP_TC);
+          this.limiter.knee.setTargetAtTime(2, now, RAMP_TC);
+          this.limiter.ratio.setTargetAtTime(20, now, RAMP_TC);
+          this.limiter.attack.setTargetAtTime(0.002, now, RAMP_TC);
+          this.limiter.release.setTargetAtTime(0.12, now, RAMP_TC);
+        } else {
+          this.limiter.threshold.setTargetAtTime(0, now, RAMP_TC);
+          this.limiter.knee.setTargetAtTime(0, now, RAMP_TC);
+          this.limiter.ratio.setTargetAtTime(1, now, RAMP_TC);
+        }
+      }
     }
 
     saveEqSettings(this.settings);

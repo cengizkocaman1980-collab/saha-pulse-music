@@ -151,11 +151,11 @@ export default function PlayerBar(props: PlayerBarProps) {
   const [fsControlsVisible, setFsControlsVisible] = useState(true);
   const [rawLyrics, setRawLyrics] = useState('');
   const [lyricsEditorOpen, setLyricsEditorOpen] = useState(false);
-  const [tapFlash, setTapFlash] = useState<{ icon: 'play' | 'pause'; key: number } | null>(null);
 
-  const tapTimerRef = useRef<number | null>(null);
   const hideTimerRef = useRef<number | null>(null);
   const fullscreenRef = useRef<HTMLDivElement>(null);
+  const stageSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const stageSwipedRef = useRef(false);
 
   const trackId = track?.id ?? null;
 
@@ -169,7 +169,6 @@ export default function PlayerBar(props: PlayerBarProps) {
 
   useEffect(() => {
     return () => {
-      if (tapTimerRef.current != null) window.clearTimeout(tapTimerRef.current);
       if (hideTimerRef.current != null) window.clearTimeout(hideTimerRef.current);
     };
   }, []);
@@ -257,14 +256,30 @@ export default function PlayerBar(props: PlayerBarProps) {
   };
 
   const handleStageTap = () => {
-    const nextIcon: 'play' | 'pause' = isPlaying ? 'pause' : 'play';
-    onTogglePlay();
-    setTapFlash({ icon: nextIcon, key: Date.now() });
-    if (tapTimerRef.current != null) window.clearTimeout(tapTimerRef.current);
-    tapTimerRef.current = window.setTimeout(() => {
-      setTapFlash(null);
-      tapTimerRef.current = null;
-    }, 400);
+    if (stageSwipedRef.current) {
+      stageSwipedRef.current = false;
+      return;
+    }
+    setStageMode((prev) => (prev === 'cover' ? 'lyrics' : 'cover'));
+  };
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    stageSwipeStartRef.current = { x: e.clientX, y: e.clientY };
+    stageSwipedRef.current = false;
+  };
+
+  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = stageSwipeStartRef.current;
+    stageSwipeStartRef.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      stageSwipedRef.current = true;
+      if (dx < 0 && stageMode === 'cover') setStageMode('lyrics');
+      else if (dx > 0 && stageMode === 'lyrics') setStageMode('cover');
+      else setStageMode((prev) => (prev === 'cover' ? 'lyrics' : 'cover'));
+    }
   };
 
   const handleSaveLyrics = (nextRaw: string) => {
@@ -559,15 +574,6 @@ export default function PlayerBar(props: PlayerBarProps) {
               </button>
               <button
                 type="button"
-                onClick={enterFullscreen}
-                aria-label="Tam ekran"
-                title="Tam ekran"
-                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl"
-              >
-                <FullscreenEnterIcon />
-              </button>
-              <button
-                type="button"
                 onClick={onToggleFloatingBar}
                 aria-pressed={floatingBarEnabled}
                 aria-label={
@@ -606,34 +612,38 @@ export default function PlayerBar(props: PlayerBarProps) {
           {/* Visible 4-side outer frame padding (10-12px) around ONE single rounded main player card */}
           <div className="flex min-h-0 flex-1 flex-col px-[10px] pb-[12px] pt-[10px] sm:px-3.5 sm:pb-3.5 sm:pt-3">
             <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] p-[9px] sm:p-[10px]">
-              {/* Enlarged "Müzik Player Ekranı" Dual Stage Box */}
-              <div className="sp-stage-bezel relative mb-3 min-h-[180px] w-full flex-1 overflow-hidden">
+              {/* Enlarged "Müzik Player Ekranı" Dual Stage Box (tap or swipe Kapak <-> Sözler) */}
+              <div
+                className="sp-stage-bezel relative mb-3 min-h-[180px] w-full flex-1 overflow-hidden"
+                onPointerDown={handleStagePointerDown}
+                onPointerUp={handleStagePointerUp}
+                style={{ touchAction: 'pan-y' }}
+              >
                 {stageMode === 'cover' ? (
-                  <button
-                    type="button"
-                    onClick={handleStageTap}
-                    aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
-                    className="relative block h-full w-full text-left focus:outline-none"
-                  >
-                    {renderCoverStage(false)}
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleStageTap}
+                      aria-label="Sözlere geç"
+                      className="relative block h-full w-full text-left focus:outline-none"
+                    >
+                      {renderCoverStage(false)}
+                    </button>
 
-                    {/* Ephemeral 400ms tap feedback icon — NEVER permanent */}
-                    {tapFlash && (
-                      <div
-                        key={tapFlash.key}
-                        aria-hidden="true"
-                        className="sp-tap-flash pointer-events-none absolute inset-0 flex items-center justify-center"
-                      >
-                        <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/35 bg-black/38 text-white backdrop-blur-[2px]">
-                          {tapFlash.icon === 'play' ? (
-                            <Play size={30} className="translate-x-0.5 fill-current" />
-                          ) : (
-                            <Pause size={30} className="fill-current" />
-                          )}
-                        </span>
-                      </div>
-                    )}
-                  </button>
+                    {/* Square Fullscreen button pinned bottom-right inside Kapak box */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        enterFullscreen();
+                      }}
+                      aria-label="Tam ekran"
+                      title="Tam ekran"
+                      className="glass-3d-btn absolute bottom-[10px] right-[10px] z-[5] flex h-[34px] w-[34px] items-center justify-center rounded-xl"
+                    >
+                      <FullscreenEnterIcon />
+                    </button>
+                  </>
                 ) : (
                   <div className="relative h-full w-full">
                     {renderLyricsBackdrop()}
@@ -947,7 +957,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             </div>
           )}
 
-          {/* Lyrics / .LRC Editor Modal */}
+          {/* Lyrics Editor Modal */}
           <LyricsEditorModal
             open={lyricsEditorOpen}
             trackTitle={track.title}
