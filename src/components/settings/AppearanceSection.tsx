@@ -19,6 +19,8 @@ import type {
 } from '../../lib/screenThemes';
 import SahaPulseLogo from '../SahaPulseLogo';
 import { spConfirm } from '../ui/SpDialog';
+import { useCamTestLevel } from '../../lib/camTest';
+import type { CamTestLevel } from '../../lib/camTest';
 import ColorTube from './ColorTube';
 import CustomThemesModal from './CustomThemesModal';
 
@@ -71,6 +73,7 @@ export default function AppearanceSection({
 }: Props) {
   const [saveFlash, setSaveFlash] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [camTestLevel, setCamTestLevel] = useCamTestLevel();
   const menuTrackRef = useRef<HTMLDivElement>(null);
   const menuDraggingRef = useRef(false);
   const saveFlashTimerRef = useRef<number | null>(null);
@@ -381,6 +384,35 @@ export default function AppearanceSection({
               </button>
             </div>
           </div>
+
+          {/* Isolated Cam gloss test gear selector (1 | 2 | 3) aligned right beneath Cam */}
+          {isCam && (
+            <div className="flex flex-shrink-0 items-center justify-end">
+              <div
+                className="flex items-center gap-1"
+                role="group"
+                aria-label="Cam parlaklık vites testi"
+              >
+                {([1, 2, 3] as CamTestLevel[]).map((lvl) => {
+                  const selected = camTestLevel === lvl;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setCamTestLevel(lvl)}
+                      aria-pressed={selected}
+                      aria-label={`Cam vites ${lvl}`}
+                      className={`glass-3d-btn flex h-[27px] min-w-[30px] items-center justify-center rounded-full px-2 text-[11px] font-extrabold leading-none tabular-nums ${
+                        selected ? 'glass-3d-btn-active' : ''
+                      }`}
+                    >
+                      {lvl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* C + D) STRICT 6-COLUMN NON-OVERLAPPING LOCK SWITCH ROW + 6 TALL LIVE-COLORED GLASS TUBES */}
           <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
