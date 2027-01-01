@@ -1053,24 +1053,26 @@ html[data-dimension="modern"] .progress-range::-webkit-slider-thumb {
   background: var(--sp-active);
 }
 
-/* Exact 56x52px frameless cast-epoxy glossy Saha Pulse Paradise badge logo */
+/* Exact 56x52px cast-epoxy glossy Saha Pulse Paradise badge logo with refined Active Frame border */
 .saha-logo-badge {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
   width: 56px;
   height: 52px;
   padding: 0;
-  border: 0;
+  border: 1.5px solid var(--eq-ring-active, #06B6D4);
   border-radius: 13px;
   background: transparent;
+  background-clip: padding-box;
   overflow: hidden;
   box-shadow:
     0 7px 14px rgba(0, 0, 0, 0.56),
     0 2px 5px rgba(0, 0, 0, 0.42),
-    0 0 12px var(--theme-logo-glow, rgba(0, 229, 255, 0.34));
+    0 0 11px var(--eq-ring-active-shadow, rgba(6, 182, 212, 0.35));
 }
 
 .saha-logo-badge-lg {
@@ -1079,17 +1081,19 @@ html[data-dimension="modern"] .progress-range::-webkit-slider-thumb {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
   width: 84px;
   height: 78px;
   padding: 0;
-  border: 0;
+  border: 1.5px solid var(--eq-ring-active, #06B6D4);
   border-radius: 19px;
   background: transparent;
+  background-clip: padding-box;
   overflow: hidden;
   box-shadow:
     0 10px 22px rgba(0, 0, 0, 0.6),
     0 3px 7px rgba(0, 0, 0, 0.45),
-    0 0 18px var(--theme-logo-glow, rgba(0, 229, 255, 0.42));
+    0 0 16px var(--eq-ring-active-shadow, rgba(6, 182, 212, 0.38));
 }
 
 .saha-logo-interactive {
@@ -1322,6 +1326,12 @@ html[data-dimension="modern"] .sp-floating-pill {
 
 /* Enlarged Müzik Player Ekranı inner rounded bezel inside the main player card */
 .sp-stage-bezel {
+  overflow: hidden;
+  isolation: isolate;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+  background-color: var(--sp-music-bg-bottom, #05080f);
   border-radius: 17px;
   border: 2px solid var(--sp-frame-border);
   box-shadow:
@@ -1909,4 +1919,31 @@ html[data-dimension="cam"]:not([data-eq-cam-level="6"]) .glass-3d-btn-active:act
   transform: scale(0.96);
 }
 
+/* --- SEVIYE 6: Legacy lush high-gloss Cam interior + live Active/Passive Frame color binding --- */
+html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-btn,
+html[data-dimension="cam"][data-eq-cam-level="6"] .sp-save-disk-btn,
+html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-btn-cyan,
+html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-btn-danger,
+html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-icon-box,
+html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-card {
+  border: 1.5px solid var(--eq-ring-passive, rgba(255, 255, 255, 0.62)) !important;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.34),
+    inset 0 2px 3px rgba(255, 255, 255, 0.88),
+    inset 0 -3px 6px rgba(15, 35, 58, 0.22),
+    0 0 8px var(--eq-ring-passive-shadow, transparent),
+    0 4px 10px rgba(0, 0, 0, 0.22),
+    0 1px 2px rgba(0, 0, 0, 0.16);
+}
 
+html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-btn-active,
+html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-pill-badge {
+  border: 1.5px solid var(--eq-ring-active, rgba(255, 255, 255, 0.78)) !important;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.34),
+    inset 0 2px 3px rgba(255, 255, 255, 0.88),
+    inset 0 -3px 6px rgba(15, 35, 58, 0.22),
+    0 4px 10px rgba(0, 0, 0, 0.22),
+    0 1px 2px rgba(0, 0, 0, 0.16),
+    0 0 14px var(--eq-ring-active-shadow, var(--sp-active-glow));
+}

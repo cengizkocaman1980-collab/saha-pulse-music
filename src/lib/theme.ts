@@ -237,8 +237,8 @@ export function getHighResRgb(position: number): RGB {
   if (p < 0.8) {
     const u = (p - 0.11) / (0.8 - 0.11);
     const hue = u * 336;
-    const sat = 0.9 + 0.08 * Math.sin(u * Math.PI * 4);
-    const lig = 0.44 + 0.12 * Math.sin(u * Math.PI * 2 + 0.2);
+    const sat = clamp(0.96 + 0.04 * Math.sin(u * Math.PI * 4), 0.9, 1);
+    const lig = 0.48 + 0.1 * Math.sin(u * Math.PI * 2 + 0.16);
     let spec = hslToRgb(hue, sat, lig);
 
     // Smooth blend into Zarif Altın Sarısı (#D4AF37) near p = 0.205
@@ -279,6 +279,35 @@ export function getHighResRgb(position: number): RGB {
 }
 
 /**
+ * Rich glossy top horizontal frame-color tube anchors:
+ * Crisp pure white & platinum -> Zarif Altın (#D4AF37) -> vivid warm hues ->
+ * emerald -> Canlı Turkuaz (#06B6D4) -> cobalt/royal blue -> violet/magenta -> deep obsidian.
+ */
+const FRAME_TUBE_ANCHORS: Array<{ t: number; rgb: RGB }> = [
+  { t: 0.0, rgb: [255, 255, 255] }, // Pure White (#FFFFFF)
+  { t: 0.06, rgb: [226, 232, 240] }, // Platinum Silver (#E2E8F0)
+  { t: 0.12, rgb: [184, 198, 214] }, // Brushed Chrome
+  { t: 0.16, rgb: [253, 230, 138] }, // Champagne Gold
+  { t: 0.2, rgb: [212, 175, 55] }, // Zarif Altın Sarısı (#D4AF37)
+  { t: 0.26, rgb: [249, 115, 22] }, // Vivid Orange (#F97316)
+  { t: 0.33, rgb: [239, 68, 68] }, // Crimson Red (#EF4444)
+  { t: 0.4, rgb: [236, 72, 153] }, // Vibrant Rose (#EC4899)
+  { t: 0.47, rgb: [34, 197, 94] }, // Emerald Green (#22C55E)
+  { t: 0.53, rgb: [20, 184, 166] }, // Bright Teal (#14B8A6)
+  { t: 0.58, rgb: [6, 182, 212] }, // Canlı Turkuaz (#06B6D4)
+  { t: 0.64, rgb: [56, 189, 248] }, // Ice Sky Cyan (#38BDF8)
+  { t: 0.72, rgb: [37, 99, 235] }, // Royal Cobalt Blue (#2563EB)
+  { t: 0.8, rgb: [124, 58, 237] }, // Electric Violet (#7C3AED)
+  { t: 0.88, rgb: [217, 70, 239] }, // Neon Magenta (#D946EF)
+  { t: 0.94, rgb: [71, 85, 105] }, // Steel Slate (#475569)
+  { t: 1.0, rgb: [15, 23, 42] }, // Deep Obsidian (#0F172A)
+];
+
+export function getFrameTubeRgb(position: number): RGB {
+  return sampleAnchorList(FRAME_TUBE_ANCHORS, quantizePosition(position));
+}
+
+/**
  * M.Fonu (horizontal slider): tight sleek metallic steel-gray on 0.00..0.05,
  * then the full squeezed-tip rich color spectrum + pastel + white end.
  */
@@ -301,6 +330,7 @@ function buildLinearGradient(direction: string, sampler: (p: number) => RGB, sto
 
 export const TUBE_SPECTRUM_GRADIENT = buildLinearGradient('to bottom', getHighResRgb, 64);
 export const MENU_FONU_GRADIENT = buildLinearGradient('to right', getMenuRawRgb, 64);
+export const FRAME_TUBE_GRADIENT = buildLinearGradient('to right', getFrameTubeRgb, 72);
 
 export function getTubeRawRgb(pos: number): RGB {
   return getHighResRgb(pos);

@@ -298,13 +298,13 @@ export default function PlayerBar(props: PlayerBarProps) {
   const renderCoverStage = (fullscreen: boolean) => {
     if (artworkUrl) {
       return (
-        <div className="relative flex h-full w-full items-center justify-center overflow-hidden p-5 sm:p-7">
+        <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] p-5 sm:p-7">
           {/* Soft ambient blurred glow from embedded artwork */}
           <img
             src={artworkUrl}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-55 blur-2xl"
+            className="pointer-events-none absolute -inset-[2px] h-[calc(100%+4px)] w-[calc(100%+4px)] scale-125 object-cover opacity-55 blur-2xl"
           />
           <div className="pointer-events-none absolute inset-0 bg-black/28" />
           <div
@@ -326,9 +326,9 @@ export default function PlayerBar(props: PlayerBarProps) {
 
     if (showVinylFallback) {
       return (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-5 py-4">
+        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[inherit] px-5 py-4">
           <div
-            className="pointer-events-none absolute inset-0"
+            className="pointer-events-none absolute -inset-[2px]"
             style={{
               background:
                 'linear-gradient(180deg, var(--sp-music-bg-top) 0%, var(--sp-music-bg) 52%, var(--sp-music-bg-bottom) 100%)',
@@ -378,7 +378,7 @@ export default function PlayerBar(props: PlayerBarProps) {
         artworkUrl={artworkUrl}
         isPlaying={isPlaying}
         showArtworkWhenTube
-        className="h-full w-full"
+        className="h-full w-full rounded-[inherit]"
       />
     );
   };
@@ -625,7 +625,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                       type="button"
                       onClick={handleStageTap}
                       aria-label="Sözlere geç"
-                      className="relative block h-full w-full text-left focus:outline-none"
+                      className="absolute inset-0 m-0 block h-full w-full appearance-none overflow-hidden rounded-[inherit] border-0 bg-transparent p-0 text-left focus:outline-none"
                     >
                       {renderCoverStage(false)}
                     </button>

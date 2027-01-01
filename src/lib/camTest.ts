@@ -10,8 +10,10 @@ export interface EqRingTone {
 
 export interface EqRingColors {
   active: EqRingTone;
-  /** null means use the level's native passive bezel (silver on L1, deep blue on L2–L5) */
+  /** null means use the level's native passive bezel (silver on L1, deep blue on L2–L5, glossy white on L6) */
   passive: EqRingTone | null;
+  activePos?: number;
+  passivePos?: number;
 }
 
 export interface EqRingSwatch extends EqRingTone {
@@ -27,7 +29,7 @@ export const EQ_RING_SWATCHES: EqRingSwatch[] = [
     main: '#D4AF37',
     glow: '#FDE68A',
     shadow: 'rgba(212, 175, 55, 0.35)',
-    tubePos: 0.205,
+    tubePos: 0.2,
   },
   {
     id: 'turquoise',
@@ -35,7 +37,7 @@ export const EQ_RING_SWATCHES: EqRingSwatch[] = [
     main: '#06B6D4',
     glow: '#67E8F9',
     shadow: 'rgba(6, 182, 212, 0.35)',
-    tubePos: 0.498,
+    tubePos: 0.58,
   },
 ];
 
@@ -46,6 +48,8 @@ export const DEFAULT_EQ_RING_COLORS: EqRingColors = {
     shadow: 'rgba(6, 182, 212, 0.35)',
   },
   passive: null,
+  activePos: 0.58,
+  passivePos: 0.72,
 };
 
 const STORAGE_KEY = 'sp_music_cam_level';
@@ -150,6 +154,12 @@ function isValidTone(raw: unknown): raw is EqRingTone {
   );
 }
 
+function normalizePos(raw: unknown, fallback: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw)
+    ? Math.min(1, Math.max(0, raw))
+    : fallback;
+}
+
 export function loadEqRingColors(): EqRingColors {
   try {
     const raw = localStorage.getItem(RING_STORAGE_KEY);
@@ -158,6 +168,8 @@ export function loadEqRingColors(): EqRingColors {
     return {
       active: isValidTone(parsed.active) ? parsed.active : DEFAULT_EQ_RING_COLORS.active,
       passive: parsed.passive === null ? null : isValidTone(parsed.passive) ? parsed.passive : null,
+      activePos: normalizePos(parsed.activePos, 0.58),
+      passivePos: normalizePos(parsed.passivePos, 0.72),
     };
   } catch {
     return DEFAULT_EQ_RING_COLORS;

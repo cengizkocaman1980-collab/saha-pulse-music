@@ -110,7 +110,7 @@ function ColorTubeInner({
   };
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col items-center gap-1.5 select-none">
+    <div className="flex h-full min-h-0 min-w-0 flex-col items-center gap-1 select-none">
       {/* Tall thin 3D glass vertical high-res spectrum tube (no CSS transitions -> zero flicker) */}
       <div
         ref={trackRef}
@@ -126,17 +126,17 @@ function ColorTubeInner({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onKeyDown={handleKeyDown}
-        className={`relative flex w-[26px] flex-1 min-h-[160px] items-center justify-center rounded-full outline-none sm:w-[30px] ${
+        className={`relative flex w-[26px] flex-1 min-h-[188px] items-center justify-center rounded-full outline-none sm:w-[30px] ${
           blocked ? 'pointer-events-none cursor-not-allowed' : 'cursor-ns-resize'
         }`}
         style={{
           touchAction: 'none',
           background:
-            'linear-gradient(90deg, rgba(255,255,255,0.22) 0%, rgba(12,18,28,0.86) 28%, rgba(4,8,14,0.92) 72%, rgba(255,255,255,0.16) 100%)',
-          border: active ? '1.5px solid #4ade80' : '1px solid rgba(255,255,255,0.22)',
+            'linear-gradient(90deg, rgba(255,255,255,0.26) 0%, rgba(12,18,28,0.84) 28%, rgba(4,8,14,0.9) 72%, rgba(255,255,255,0.2) 100%)',
+          border: active ? '1.5px solid #4ade80' : '1px solid rgba(255,255,255,0.24)',
           boxShadow: active
-            ? '0 0 18px rgba(34, 197, 94, 0.88), 0 0 6px rgba(74, 222, 128, 0.92), inset 0 3px 8px rgba(0,0,0,0.85), inset 1.5px 0 3px rgba(255,255,255,0.35)'
-            : 'inset 0 3px 8px rgba(0,0,0,0.9), inset 1px 0 2px rgba(255,255,255,0.18), 0 4px 10px rgba(0,0,0,0.65)',
+            ? '0 0 18px rgba(34, 197, 94, 0.88), 0 0 6px rgba(74, 222, 128, 0.92), inset 0 3px 8px rgba(0,0,0,0.82), inset 1.5px 0 3px rgba(255,255,255,0.4)'
+            : 'inset 0 3px 8px rgba(0,0,0,0.86), inset 1px 0 2px rgba(255,255,255,0.22), 0 4px 10px rgba(0,0,0,0.62)',
         }}
       >
         {/* High-res 2,400+ smooth spectrum glass column */}
@@ -149,24 +149,24 @@ function ColorTubeInner({
           <div
             className="pointer-events-none absolute inset-0"
             style={{
-              backgroundColor: 'rgba(8, 12, 20, 0.56)',
+              backgroundColor: 'rgba(8, 12, 20, 0.44)',
               opacity: blocked ? 1 : 0,
             }}
           />
 
           {/* Cylindrical glass vertical specular sheen */}
           <div
-            className="absolute inset-y-0 left-[12%] w-[26%]"
+            className="absolute inset-y-0 left-[12%] w-[28%]"
             style={{
               background:
-                'linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.16) 50%, rgba(255,255,255,0.32) 100%)',
+                'linear-gradient(180deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0.38) 100%)',
             }}
           />
           <div
-            className="absolute inset-y-0 right-0 w-[26%]"
+            className="absolute inset-y-0 right-0 w-[24%]"
             style={{
               background:
-                'linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.38) 100%)',
+                'linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.3) 100%)',
             }}
           />
         </div>
