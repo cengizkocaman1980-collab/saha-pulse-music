@@ -50,6 +50,22 @@ import type {
   TypographySettings,
 } from './lib/theme';
 import {
+  applyAdvancedStudioToDocument,
+  clearAdvancedStudioFromDocument,
+  createDefaultAdvancedStudioState,
+  loadAdvancedStudioState,
+  loadStudioMode,
+  saveAdvancedStudioState,
+  saveStudioMode,
+} from './lib/advancedStudio';
+import type {
+  AdvancedStudioState,
+  AdvancedTargetKey,
+  AdvancedTubeRole,
+  StudioMode,
+} from './lib/advancedStudio';
+import { applyEqRingColorsToDocument, loadEqRingColors } from './lib/camTest';
+import {
   deleteThemeBlob,
   downloadThemeFromUrl,
   getThemeBlob,
@@ -103,6 +119,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(loadThemeSettings);
+  const [studioMode, setStudioMode] = useState<StudioMode>(loadStudioMode);
+  const [advancedStudio, setAdvancedStudio] = useState<AdvancedStudioState>(
+    loadAdvancedStudioState
+  );
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>(loadCustomThemes);
   const [activeScreenTheme, setActiveScreenTheme] = useState<ScreenThemeSelection>(
     loadActiveScreenTheme
@@ -122,13 +142,16 @@ export default function App() {
   const libraryScrollRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | null>(null);
   const themeSaveTimerRef = useRef<number | null>(null);
+  const advSaveTimerRef = useRef<number | null>(null);
   const typoSaveTimerRef = useRef<number | null>(null);
   const latestThemeRef = useRef<ThemeSettings>(themeSettings);
+  const latestAdvRef = useRef<AdvancedStudioState>(advancedStudio);
   const latestTypoRef = useRef<TypographySettings>(typography);
   const tracksRef = useRef<Track[]>([]);
 
   tracksRef.current = tracks;
   latestThemeRef.current = themeSettings;
+  latestAdvRef.current = advancedStudio;
   latestTypoRef.current = typography;
 
   useEffect(() => {
@@ -137,6 +160,11 @@ export default function App() {
         window.clearTimeout(themeSaveTimerRef.current);
         themeSaveTimerRef.current = null;
         saveThemeSettings(latestThemeRef.current);
+      }
+      if (advSaveTimerRef.current != null) {
+        window.clearTimeout(advSaveTimerRef.current);
+        advSaveTimerRef.current = null;
+        saveAdvancedStudioState(latestAdvRef.current);
       }
       if (typoSaveTimerRef.current != null) {
         window.clearTimeout(typoSaveTimerRef.current);
@@ -155,12 +183,26 @@ export default function App() {
   // Single instant live CSS variable application + debounced (200ms) localStorage persistence
   useEffect(() => {
     applyTypographyToDocument(typography, themeSettings);
+    if (studioMode === 'advanced') {
+      applyAdvancedStudioToDocument(advancedStudio, typography);
+    } else {
+      clearAdvancedStudioFromDocument();
+      applyEqRingColorsToDocument(loadEqRingColors());
+    }
     if (themeSaveTimerRef.current != null) window.clearTimeout(themeSaveTimerRef.current);
     themeSaveTimerRef.current = window.setTimeout(() => {
       themeSaveTimerRef.current = null;
       saveThemeSettings(themeSettings);
     }, 200);
-  }, [themeSettings, typography]);
+  }, [themeSettings, typography, studioMode, advancedStudio]);
+
+  useEffect(() => {
+    if (advSaveTimerRef.current != null) window.clearTimeout(advSaveTimerRef.current);
+    advSaveTimerRef.current = window.setTimeout(() => {
+      advSaveTimerRef.current = null;
+      saveAdvancedStudioState(advancedStudio);
+    }, 200);
+  }, [advancedStudio]);
 
   useEffect(() => {
     if (typoSaveTimerRef.current != null) window.clearTimeout(typoSaveTimerRef.current);
@@ -425,12 +467,50 @@ export default function App() {
     setSettingsOpen(true);
   }, []);
 
+  const handleSelectStudioMode = useCallback((mode: StudioMode) => {
+    setStudioMode(mode);
+    saveStudioMode(mode);
+  }, []);
+
+  const handleChangeAdvancedChannel = useCallback(
+    (target: AdvancedTargetKey, role: AdvancedTubeRole, nextVal: number) => {
+      if (latestThemeRef.current.masterLocked) return;
+      const q = quantizePosition(nextVal);
+      setAdvancedStudio((prev) => ({
+        targets: {
+          ...prev.targets,
+          [target]: {
+            ...prev.targets[target],
+            [role]: q,
+          },
+        },
+      }));
+    },
+    []
+  );
+
+  const handleResetAdvancedStudio = useCallback(() => {
+    const next = createDefaultAdvancedStudioState();
+    if (advSaveTimerRef.current != null) {
+      window.clearTimeout(advSaveTimerRef.current);
+      advSaveTimerRef.current = null;
+    }
+    setAdvancedStudio(next);
+    saveAdvancedStudioState(next);
+    showThemeToast('Gelişmiş Stüdyo sıfırlandı', false);
+  }, [showThemeToast]);
+
   const saveTheme = useCallback(() => {
     if (themeSaveTimerRef.current != null) {
       window.clearTimeout(themeSaveTimerRef.current);
       themeSaveTimerRef.current = null;
     }
+    if (advSaveTimerRef.current != null) {
+      window.clearTimeout(advSaveTimerRef.current);
+      advSaveTimerRef.current = null;
+    }
     saveThemeSettings(latestThemeRef.current);
+    saveAdvancedStudioState(latestAdvRef.current);
   }, []);
 
   const saveTypographyNow = useCallback(() => {
@@ -449,17 +529,32 @@ export default function App() {
     }
     setThemeSettings(next);
     saveThemeSettings(next);
-    showThemeToast('Varsayılan Karbon teması yüklendi', false);
+    showThemeToast('Varsayılan tema yüklendi', false);
   }, [showThemeToast]);
 
   const saveCustomTheme = useCallback(
     (name: string) => {
+      const clonedAdvancedTargets =
+        studioMode === 'advanced'
+          ? {
+              aktif: { ...advancedStudio.targets.aktif },
+              pasif: { ...advancedStudio.targets.pasif },
+              cerceve: { ...advancedStudio.targets.cerceve },
+              fon: { ...advancedStudio.targets.fon },
+              logoF: { ...advancedStudio.targets.logoF },
+              logoR: { ...advancedStudio.targets.logoR },
+              aktifCerceve: { ...advancedStudio.targets.aktifCerceve },
+              pasifCerceve: { ...advancedStudio.targets.pasifCerceve },
+            }
+          : undefined;
       const newItem: CustomTheme = {
         id: `ct_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
         name: name.trim(),
         channels: { ...themeSettings.channels },
         menuBg: themeSettings.menuBg,
         dimension: themeSettings.dimension,
+        studioMode,
+        advancedTargets: clonedAdvancedTargets,
         createdAt: Date.now(),
       };
       setCustomThemes((prev) => {
@@ -478,20 +573,45 @@ export default function App() {
       themeSettings.channels,
       themeSettings.menuBg,
       themeSettings.dimension,
+      studioMode,
+      advancedStudio,
       showThemeToast,
     ]
   );
 
   const applyCustomTheme = useCallback(
     (item: CustomTheme) => {
-      setThemeSettings((prev) => ({
-        ...prev,
-        activeThemeId: `custom:${item.id}`,
-        activeThemeName: item.name,
-        channels: { ...item.channels },
-        menuBg: item.menuBg,
-        dimension: item.dimension ?? prev.dimension,
-      }));
+      const targetMode: StudioMode = item.studioMode ?? (item.advancedTargets ? 'advanced' : 'classic');
+      setStudioMode(targetMode);
+      saveStudioMode(targetMode);
+      if (item.advancedTargets) {
+        const nextAdv: AdvancedStudioState = {
+          targets: {
+            aktif: { ...item.advancedTargets.aktif },
+            pasif: { ...item.advancedTargets.pasif },
+            cerceve: { ...item.advancedTargets.cerceve },
+            fon: { ...item.advancedTargets.fon },
+            logoF: { ...item.advancedTargets.logoF },
+            logoR: { ...item.advancedTargets.logoR },
+            aktifCerceve: { ...item.advancedTargets.aktifCerceve },
+            pasifCerceve: { ...item.advancedTargets.pasifCerceve },
+          },
+        };
+        setAdvancedStudio(nextAdv);
+        saveAdvancedStudioState(nextAdv);
+      }
+      setThemeSettings((prev) => {
+        const next: ThemeSettings = {
+          ...prev,
+          activeThemeId: `custom:${item.id}`,
+          activeThemeName: item.name,
+          channels: { ...item.channels },
+          menuBg: item.menuBg,
+          dimension: item.dimension ?? prev.dimension,
+        };
+        saveThemeSettings(next);
+        return next;
+      });
       showThemeToast(`Tema: ${item.name}`, false);
     },
     [showThemeToast]
@@ -511,14 +631,37 @@ export default function App() {
   }, []);
 
   // Main-screen top-left logo click:
-  //  - If locked (🔒): show brief passive toast "Tema kilidi açık" (do NOT switch theme)
-  //  - If unlocked (🔓): silently cycle presets/custom themes with NO theme-name toast!
+  //  - If locked (🔒): show brief passive toast "Kilitli" (do NOT switch theme)
+  //  - If unlocked (🔓): silently cycle user-saved custom themes
   const cycleThemeFromLogo = useCallback(() => {
     if (themeSettings.masterLocked) {
-      showThemeToast('Tema kilidi açık', true);
+      showThemeToast('Kilitli', true);
       return;
     }
     const next = getNextCyclableTheme(themeSettings.activeThemeId, customThemes);
+    if (!next) {
+      showThemeToast('Kayıtlı tema yok', false);
+      return;
+    }
+    const nextMode: StudioMode = next.studioMode ?? (next.advancedTargets ? 'advanced' : 'classic');
+    setStudioMode(nextMode);
+    saveStudioMode(nextMode);
+    if (next.advancedTargets) {
+      const nextAdv: AdvancedStudioState = {
+        targets: {
+          aktif: { ...next.advancedTargets.aktif },
+          pasif: { ...next.advancedTargets.pasif },
+          cerceve: { ...next.advancedTargets.cerceve },
+          fon: { ...next.advancedTargets.fon },
+          logoF: { ...next.advancedTargets.logoF },
+          logoR: { ...next.advancedTargets.logoR },
+          aktifCerceve: { ...next.advancedTargets.aktifCerceve },
+          pasifCerceve: { ...next.advancedTargets.pasifCerceve },
+        },
+      };
+      setAdvancedStudio(nextAdv);
+      saveAdvancedStudioState(nextAdv);
+    }
     setThemeSettings((prev) => {
       if (prev.masterLocked) return prev;
       return {
@@ -859,13 +1002,13 @@ export default function App() {
                       onClick={cycleThemeFromLogo}
                       ariaLabel={
                         themeSettings.masterLocked
-                          ? 'Tema kilidi açık'
-                          : 'Hazır veya kayıtlı tema değiştir'
+                          ? 'Kilitli'
+                          : 'Kayıtlı tema değiştir'
                       }
                       title={
                         themeSettings.masterLocked
-                          ? 'Tema kilidi açık'
-                          : 'Dokunarak temayı değiştir'
+                          ? 'Kilitli'
+                          : 'Dokunarak kayıtlı temayı değiştir'
                       }
                     />
                     <h1
@@ -1131,6 +1274,11 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onGoHome={goHome}
         themeSettings={themeSettings}
+        studioMode={studioMode}
+        advancedStudio={advancedStudio}
+        onSelectStudioMode={handleSelectStudioMode}
+        onChangeAdvancedChannel={handleChangeAdvancedChannel}
+        onResetAdvancedStudio={handleResetAdvancedStudio}
         customThemes={customThemes}
         activeScreenTheme={activeScreenTheme}
         uploadedScreenThemes={uploadedScreenThemes}

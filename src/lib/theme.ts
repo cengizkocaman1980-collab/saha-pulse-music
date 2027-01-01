@@ -39,6 +39,18 @@ export interface CustomTheme extends ThemePaletteValues {
   id: string;
   name: string;
   dimension?: DimensionMode;
+  studioMode?: 'classic' | 'advanced';
+  advancedTargets?: Record<
+    string,
+    {
+      hue: number;
+      saturation: number;
+      lightness: number;
+      metallic: number;
+      reflection: number;
+      shadow: number;
+    }
+  >;
   createdAt: number;
 }
 
@@ -341,72 +353,24 @@ export function getChannelDisplayHex(key: TubeChannelKey, pos: number): string {
   return rgbToHex(getHighResRgb(pos));
 }
 
-export const THEME_PRESETS: ThemePreset[] = [
-  {
-    id: 'klasik',
-    label: 'Klasik',
-    dotColor: '#f97316',
-    channels: {
-      aktif: 0.17, // vivid orange
-      pasif: 0.018, // deep anthracite metallic
-      cerceve: 0.032, // deep dark slate-burgundy bezel
-      fon: 0.01, // pure deep obsidian black
-      logoF: 0.545, // rich royal blue badge
-      logoR: 0.48, // bright cyan pulse
-    },
-    menuBg: 0.02, // metallic steel gray
-  },
-  {
-    id: 'karbon',
-    label: 'Karbon',
-    dotColor: '#00e5ff',
-    channels: {
-      aktif: 0.49, // electric ice cyan
-      pasif: 0.018, // dark steel metallic
-      cerceve: 0.056, // deep midnight navy frame
-      fon: 0.01, // deep carbon black
-      logoF: 0.55, // sapphire blue badge
-      logoR: 0.485, // glowing cyan SP + pulse
-    },
-    menuBg: 0.025, // sleek 3D metallic gray M.Fonu
-  },
-  {
-    id: 'saha',
-    label: 'Saha',
-    dotColor: '#fb923c',
-    channels: {
-      aktif: 0.185, // vibrant amber-orange
-      pasif: 0.51, // steel cobalt passive buttons
-      cerceve: 0.535, // cobalt blue outer frame
-      fon: 0.056, // deep midnight blue canvas
-      logoF: 0.56, // deep royal blue badge
-      logoR: 0.21, // warm gold-amber pulse
-    },
-    menuBg: 0.03, // brushed metallic gray
-  },
-  {
-    id: 'buzcam',
-    label: 'Buz Cam',
-    dotColor: '#3b82f6',
-    channels: {
-      aktif: 0.525, // electric sky blue
-      pasif: 0.93, // frosted ice pastel blue-silver
-      cerceve: 0.91, // glacier pastel blue frame
-      fon: 0.992, // clean pearl white canvas
-      logoF: 0.55, // glacier sapphire badge
-      logoR: 0.485, // ice cyan glow
-    },
-    menuBg: 0.92, // frosted ice blue-gray
-  },
-];
+/** Built-in legacy color presets (Saha, Buz Cam, Karbon, Klasik) removed per user request */
+export const THEME_PRESETS: ThemePreset[] = [];
+
+const DEFAULT_BASE_CHANNELS: Record<TubeChannelKey, number> = {
+  aktif: 0.49,
+  pasif: 0.018,
+  cerceve: 0.056,
+  fon: 0.01,
+  logoF: 0.55,
+  logoR: 0.485,
+};
 
 export function createDefaultTheme(): ThemeSettings {
-  const karbon = THEME_PRESETS.find((p) => p.id === 'karbon')!;
   return {
-    activeThemeId: karbon.id,
-    activeThemeName: karbon.label,
-    channels: { ...karbon.channels },
-    menuBg: karbon.menuBg,
+    activeThemeId: 'default',
+    activeThemeName: 'Varsayılan',
+    channels: { ...DEFAULT_BASE_CHANNELS },
+    menuBg: 0.025,
     unlockedChannel: 'aktif',
     masterLocked: false,
     dimension: 'cam',
@@ -542,6 +506,14 @@ export function loadCustomThemes(): CustomTheme[] {
               : defaults.menuBg,
           dimension:
             item.dimension != null ? normalizeDimension(item.dimension, 'cam') : undefined,
+          studioMode:
+            item.studioMode === 'classic' || item.studioMode === 'advanced'
+              ? item.studioMode
+              : undefined,
+          advancedTargets:
+            item.advancedTargets && typeof item.advancedTargets === 'object'
+              ? item.advancedTargets
+              : undefined,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         };
       });
@@ -601,33 +573,30 @@ export interface CyclableThemeEntry {
   channels: Record<TubeChannelKey, number>;
   menuBg: number;
   dimension?: DimensionMode;
+  studioMode?: 'classic' | 'advanced';
+  advancedTargets?: CustomTheme['advancedTargets'];
   isCustom: boolean;
 }
 
 export function getCyclableThemes(customThemes: CustomTheme[]): CyclableThemeEntry[] {
-  const base: CyclableThemeEntry[] = THEME_PRESETS.map((p) => ({
-    id: p.id,
-    label: p.label,
-    channels: p.channels,
-    menuBg: p.menuBg,
-    isCustom: false,
-  }));
-  const custom: CyclableThemeEntry[] = customThemes.map((c) => ({
+  return customThemes.map((c) => ({
     id: `custom:${c.id}`,
     label: c.name,
     channels: c.channels,
     menuBg: c.menuBg,
     dimension: c.dimension,
+    studioMode: c.studioMode,
+    advancedTargets: c.advancedTargets,
     isCustom: true,
   }));
-  return [...base, ...custom];
 }
 
 export function getNextCyclableTheme(
   currentId: string,
   customThemes: CustomTheme[]
-): CyclableThemeEntry {
+): CyclableThemeEntry | null {
   const list = getCyclableThemes(customThemes);
+  if (list.length === 0) return null;
   const idx = list.findIndex((t) => t.id === currentId);
   if (idx === -1) return list[0];
   return list[(idx + 1) % list.length];

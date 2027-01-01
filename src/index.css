@@ -1947,3 +1947,106 @@ html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-pill-badge {
     0 1px 2px rgba(0, 0, 0, 0.16),
     0 0 14px var(--eq-ring-active-shadow, var(--sp-active-glow));
 }
+
+/* =================================================================
+   GELİŞMİŞ STÜDYO (6-ROLE MATERIAL STUDIO) COMPACT CAM LEDs & TOKENS
+   - Scoped strictly to html[data-studio-mode="advanced"] so Klasik
+     Stüdyo stays 100% untouched.
+   - Binds Tube 4 (Metalik gradient), Tube 5 (Fixed Top-Down Yansıma),
+     and Tube 6 (Gölge / Çerçeve depth & border thickness).
+   ================================================================= */
+
+/* Ultra-compact 3x2 green LED dots inside Gelişmiş Stüdyo's single-row Cam button */
+.sp-cam-led-adv {
+  width: 5px;
+  height: 5px;
+  border-width: 0.75px;
+}
+
+/* Metallic / anodized multi-stop surface gradients for frame, console shell & main panel (Mat & Cam) */
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .sp-outer-frame,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-console-outer {
+  background: var(--sp-adv-frame-grad, linear-gradient(180deg, var(--sp-frame-top) 0%, var(--sp-frame) 50%, var(--sp-frame-bottom) 100%));
+}
+
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .sp-main-panel,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-console-inner,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .sp-console-fon-stage {
+  background: var(--sp-adv-fon-grad, linear-gradient(180deg, var(--sp-bg-top) 0%, var(--sp-bg) 52%, var(--sp-bg-bottom) 100%));
+}
+
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .sp-main-panel {
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.34),
+    var(--sp-adv-frame-drop, 0 4px 12px rgba(0, 0, 0, 0.28));
+}
+
+/* Active & Passive button metallic gradient surfaces (excludes EQ obsidian dark buttons & main player play button) */
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn:not(.glass-3d-btn-active):not(.sp-eq-dark-btn):not(.sp-main-play-btn),
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .sp-save-disk-btn,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn-cyan,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn-danger {
+  background-image: var(--sp-adv-passive-grad);
+}
+
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn-active:not(.sp-eq-dark-btn):not(.sp-main-play-btn),
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-pill-badge {
+  background-image: var(--sp-adv-active-grad);
+}
+
+/* Fixed top-down glass reflection intensity (Tube 5: Yansıma / Cam) */
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn:not(.glass-3d-btn-active):not(.sp-eq-dark-btn):not(.sp-main-play-btn)::before,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .sp-save-disk-btn::before,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn-cyan::before,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn-danger::before {
+  opacity: var(--sp-adv-passive-gloss, 0.58);
+}
+
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-btn-active:not(.sp-eq-dark-btn):not(.sp-main-play-btn)::before,
+html[data-studio-mode="advanced"]:not([data-dimension="modern"]) .glass-3d-pill-badge::before {
+  opacity: var(--sp-adv-active-gloss, 0.72);
+}
+
+/* Frame & border thickness + drop-shadow prominence (Tube 6: Gölge / Çerçeve) */
+html[data-studio-mode="advanced"][data-dimension="cam"] .glass-3d-btn:not(.glass-3d-btn-active):not(.sp-main-play-btn):not(.sp-aux-play-btn),
+html[data-studio-mode="advanced"][data-dimension="cam"] .sp-save-disk-btn,
+html[data-studio-mode="advanced"][data-dimension="cam"] .glass-3d-btn-cyan,
+html[data-studio-mode="advanced"][data-dimension="cam"] .glass-3d-btn-danger,
+html[data-studio-mode="advanced"][data-dimension="cam"] .glass-3d-icon-box,
+html[data-studio-mode="advanced"][data-dimension="cam"] .glass-3d-card {
+  border-width: var(--sp-adv-ring-passive-w, 1.4px) !important;
+}
+
+html[data-studio-mode="advanced"][data-dimension="cam"] .glass-3d-btn-active:not(.sp-main-play-btn):not(.sp-aux-play-btn),
+html[data-studio-mode="advanced"][data-dimension="cam"] .glass-3d-pill-badge {
+  border-width: var(--sp-adv-ring-active-w, 1.5px) !important;
+}
+
+/* Surface drop shadow boost in Mat mode driven by Tube 6 */
+html[data-studio-mode="advanced"][data-dimension="mat"] .glass-3d-btn:not(.glass-3d-btn-active):not(.sp-main-play-btn) {
+  box-shadow:
+    var(--sp-adv-passive-drop, 0 6px 13px rgba(0, 0, 0, 0.38)),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+    inset 0 1px 2px rgba(255, 255, 255, 0.14),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.08);
+}
+
+html[data-studio-mode="advanced"][data-dimension="mat"] .glass-3d-btn-active:not(.sp-main-play-btn) {
+  box-shadow:
+    var(--sp-adv-active-drop, 0 6px 13px rgba(0, 0, 0, 0.36)),
+    0 0 13px var(--sp-active-glow),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+    inset 0 1px 2px rgba(255, 255, 255, 0.16),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.07);
+}
+
+/* Logo frame thickness & drop shadow driven by Tube 6 */
+html[data-studio-mode="advanced"] .saha-logo-badge,
+html[data-studio-mode="advanced"] .saha-logo-badge-lg {
+  border-width: var(--sp-adv-ring-active-w, 1.5px);
+  box-shadow:
+    var(--sp-adv-logo-drop, 0 4px 10px rgba(0, 0, 0, 0.42)),
+    0 0 10px var(--eq-ring-active-shadow, rgba(6, 182, 212, 0.35)),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.45);
+}
+

@@ -39,6 +39,13 @@ import type {
   ScreenThemeSelection,
   UploadedScreenThemeMeta,
 } from '../../lib/screenThemes';
+import { resolveAdvancedTargetHex } from '../../lib/advancedStudio';
+import type {
+  AdvancedStudioState,
+  AdvancedTargetKey,
+  AdvancedTubeRole,
+  StudioMode,
+} from '../../lib/advancedStudio';
 import ModalHeader from '../ModalHeader';
 import SahaPulseLogo from '../SahaPulseLogo';
 import AppearanceSection from './AppearanceSection';
@@ -57,6 +64,15 @@ interface Props {
   onClose: () => void;
   onGoHome: () => void;
   themeSettings: ThemeSettings;
+  studioMode: StudioMode;
+  advancedStudio: AdvancedStudioState;
+  onSelectStudioMode: (mode: StudioMode) => void;
+  onChangeAdvancedChannel: (
+    target: AdvancedTargetKey,
+    role: AdvancedTubeRole,
+    nextVal: number
+  ) => void;
+  onResetAdvancedStudio: () => void;
   customThemes: CustomTheme[];
   activeScreenTheme: ScreenThemeSelection;
   uploadedScreenThemes: UploadedScreenThemeMeta[];
@@ -140,6 +156,11 @@ export default function SettingsModal({
   onClose,
   onGoHome,
   themeSettings,
+  studioMode,
+  advancedStudio,
+  onSelectStudioMode,
+  onChangeAdvancedChannel,
+  onResetAdvancedStudio,
   customThemes,
   activeScreenTheme,
   uploadedScreenThemes,
@@ -241,6 +262,11 @@ export default function SettingsModal({
       >
         <AppearanceSection
           settings={themeSettings}
+          studioMode={studioMode}
+          advancedStudio={advancedStudio}
+          onSelectStudioMode={onSelectStudioMode}
+          onChangeAdvancedChannel={onChangeAdvancedChannel}
+          onResetAdvancedStudio={onResetAdvancedStudio}
           customThemes={customThemes}
           activeScreenTheme={activeScreenTheme}
           uploadedScreenThemes={uploadedScreenThemes}
@@ -349,12 +375,20 @@ export default function SettingsModal({
   };
 
   // Live 4 round color dots for Görünüm row (Aktif, Pasif, Çerçeve, Fon)
-  const paletteDots = [
-    rgbToHex(getHighResRgb(themeSettings.channels.aktif)),
-    rgbToHex(getHighResRgb(themeSettings.channels.pasif)),
-    rgbToHex(getHighResRgb(themeSettings.channels.cerceve)),
-    rgbToHex(getHighResRgb(themeSettings.channels.fon)),
-  ];
+  const paletteDots =
+    studioMode === 'advanced'
+      ? [
+          resolveAdvancedTargetHex(advancedStudio.targets.aktif),
+          resolveAdvancedTargetHex(advancedStudio.targets.pasif),
+          resolveAdvancedTargetHex(advancedStudio.targets.cerceve),
+          resolveAdvancedTargetHex(advancedStudio.targets.fon),
+        ]
+      : [
+          rgbToHex(getHighResRgb(themeSettings.channels.aktif)),
+          rgbToHex(getHighResRgb(themeSettings.channels.pasif)),
+          rgbToHex(getHighResRgb(themeSettings.channels.cerceve)),
+          rgbToHex(getHighResRgb(themeSettings.channels.fon)),
+        ];
 
   const sleepBadge = formatSleepBadge(sleepRemaining, sleepEndOfTrack);
   const activeHelp = HELP_MAP[view];

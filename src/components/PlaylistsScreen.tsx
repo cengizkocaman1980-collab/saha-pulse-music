@@ -46,8 +46,8 @@ export default function PlaylistsScreen({
         <div className="flex min-w-0 items-center gap-2">
           <SahaPulseLogo
             onClick={onCycleTheme}
-            ariaLabel={themeLocked ? 'Tema kilidi açık' : 'Hazır veya kayıtlı tema değiştir'}
-            title={themeLocked ? 'Tema kilidi açık' : 'Dokunarak temayı değiştir'}
+            ariaLabel={themeLocked ? 'Kilitli' : 'Kayıtlı tema değiştir'}
+            title={themeLocked ? 'Kilitli' : 'Dokunarak kayıtlı temayı değiştir'}
           />
           <h1
             className="text-[16px] font-extrabold leading-tight sm:text-[18px]"

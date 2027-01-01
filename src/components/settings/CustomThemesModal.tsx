@@ -1,5 +1,5 @@
-import { Check, FolderOpen, Globe, Palette, Trash2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Check, FolderOpen, Globe, Palette, Sliders, Sparkles, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BUILT_IN_SCREEN_THEMES,
 } from '../../lib/screenThemes';
@@ -9,13 +9,18 @@ import type {
 } from '../../lib/screenThemes';
 import { getHighResRgb, rgbToHex } from '../../lib/theme';
 import type { CustomTheme } from '../../lib/theme';
+import { resolveAdvancedTargetHex } from '../../lib/advancedStudio';
+import type { AdvancedChannelState, StudioMode } from '../../lib/advancedStudio';
 import ScreenThemeBackdrop from '../ScreenThemeBackdrop';
 import { spAlert, spConfirm, spPrompt } from '../ui/SpDialog';
 
-type ModalTab = 'presets' | 'uploads' | 'import' | 'palettes';
+export type LogoModalTab = 'presets' | 'uploads' | 'import' | 'palettes';
 
 interface Props {
   open: boolean;
+  initialTab?: LogoModalTab;
+  studioMode: StudioMode;
+  onSelectStudioMode: (mode: StudioMode) => void;
   onClose: () => void;
   customThemes: CustomTheme[];
   activeThemeId: string;
@@ -33,6 +38,9 @@ interface Props {
 
 export default function CustomThemesModal({
   open,
+  initialTab = 'presets',
+  studioMode,
+  onSelectStudioMode,
   onClose,
   customThemes,
   activeThemeId,
@@ -47,10 +55,22 @@ export default function CustomThemesModal({
   onApply,
   onDelete,
 }: Props) {
-  const [tab, setTab] = useState<ModalTab>('presets');
+  const [tab, setTab] = useState<LogoModalTab>(initialTab);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const paletteInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab(initialTab);
+      if (initialTab === 'palettes') {
+        window.setTimeout(() => {
+          paletteInputRef.current?.focus();
+        }, 80);
+      }
+    }
+  }, [open, initialTab]);
 
   if (!open) return null;
 
@@ -131,7 +151,7 @@ export default function CustomThemesModal({
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/74 p-2.5 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Müzik Player Ekranı Temaları"
+      aria-label="Görünüm Menüsü ve Temalar"
       onClick={onClose}
     >
       <div
@@ -147,12 +167,12 @@ export default function CustomThemesModal({
         />
 
         {/* Header */}
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
           <h3
             className="min-w-0 text-[15px] font-extrabold leading-tight sm:text-base"
             style={{ color: 'var(--sp-surface-text)' }}
           >
-            Müzik Player Ekranı Temaları
+            Görünüm Menüsü & Temalar
           </h3>
           <button
             type="button"
@@ -164,13 +184,53 @@ export default function CustomThemesModal({
           </button>
         </div>
 
-        {/* Navigation Tabs: Hazır Temalar | Öncekiler | Yükle / İndir | Paletlerim */}
+        {/* Dedicated "Görünüm Menüsü" — Independent Studio Layout Switcher */}
+        <div className="sp-inset-surface mb-3 flex flex-col gap-1.5 rounded-2xl p-2">
+          <span
+            className="px-1 text-[10.5px] font-extrabold uppercase tracking-wider opacity-80"
+            style={{ color: 'var(--sp-surface-muted)' }}
+          >
+            Görünüm Menüsü
+          </span>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectStudioMode('classic');
+                onClose();
+              }}
+              aria-pressed={studioMode === 'classic'}
+              className={`glass-3d-btn flex h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold whitespace-nowrap ${
+                studioMode === 'classic' ? 'glass-3d-btn-active' : ''
+              }`}
+            >
+              <Sliders size={14} />
+              <span>Klasik Stüdyo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onSelectStudioMode('advanced');
+                onClose();
+              }}
+              aria-pressed={studioMode === 'advanced'}
+              className={`glass-3d-btn flex h-[38px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-extrabold whitespace-nowrap ${
+                studioMode === 'advanced' ? 'glass-3d-btn-active' : ''
+              }`}
+            >
+              <Sparkles size={14} />
+              <span>Gelişmiş Stüdyo</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Tabs: Ekran | Öncekiler | Yükle | Paletler */}
         <div className="mb-3 grid grid-cols-4 gap-1.5">
           {[
-            { id: 'presets' as ModalTab, label: 'Hazır' },
-            { id: 'uploads' as ModalTab, label: 'Öncekiler' },
-            { id: 'import' as ModalTab, label: 'Yükle' },
-            { id: 'palettes' as ModalTab, label: 'Paletler' },
+            { id: 'presets' as LogoModalTab, label: 'Ekran' },
+            { id: 'uploads' as LogoModalTab, label: 'Öncekiler' },
+            { id: 'import' as LogoModalTab, label: 'Yükle' },
+            { id: 'palettes' as LogoModalTab, label: 'Paletler' },
           ].map((item) => {
             const active = tab === item.id;
             return (
@@ -190,7 +250,7 @@ export default function CustomThemesModal({
 
         {/* Tab Body */}
         <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
-          {/* 1) Hazır Tema Seç */}
+          {/* 1) Ekran Görsel Temaları */}
           {tab === 'presets' && (
             <div className="grid grid-cols-2 gap-2.5">
               {BUILT_IN_SCREEN_THEMES.map((preset) => {
@@ -381,11 +441,12 @@ export default function CustomThemesModal({
             </div>
           )}
 
-          {/* 4) Kayıtlı 6+1 Renk Paletlerim */}
+          {/* 4) Kayıtlı Renk Paletlerim */}
           {tab === 'palettes' && (
             <div className="flex flex-col gap-3">
               <div className="flex items-center gap-2">
                 <input
+                  ref={paletteInputRef}
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -426,12 +487,27 @@ export default function CustomThemesModal({
                 <div className="flex flex-col gap-2">
                   {customThemes.map((item) => {
                     const isActive = activeThemeId === `custom:${item.id}`;
-                    const dots = [
-                      rgbToHex(getHighResRgb(item.channels.aktif)),
-                      rgbToHex(getHighResRgb(item.channels.pasif)),
-                      rgbToHex(getHighResRgb(item.channels.cerceve)),
-                      rgbToHex(getHighResRgb(item.channels.fon)),
-                    ];
+                    const adv = item.advancedTargets as
+                      | Record<string, AdvancedChannelState>
+                      | undefined;
+                    const dots =
+                      item.studioMode === 'advanced' &&
+                      adv?.aktif &&
+                      adv?.pasif &&
+                      adv?.cerceve &&
+                      adv?.fon
+                        ? [
+                            resolveAdvancedTargetHex(adv.aktif),
+                            resolveAdvancedTargetHex(adv.pasif),
+                            resolveAdvancedTargetHex(adv.cerceve),
+                            resolveAdvancedTargetHex(adv.fon),
+                          ]
+                        : [
+                            rgbToHex(getHighResRgb(item.channels.aktif)),
+                            rgbToHex(getHighResRgb(item.channels.pasif)),
+                            rgbToHex(getHighResRgb(item.channels.cerceve)),
+                            rgbToHex(getHighResRgb(item.channels.fon)),
+                          ];
                     return (
                       <div
                         key={item.id}
