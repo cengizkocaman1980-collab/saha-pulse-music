@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type CamLevel = 1 | 2 | 3 | 4 | 5;
+export type CamLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface EqRingTone {
   main: string;
@@ -55,7 +55,7 @@ const RING_CHANGE_EVENT = 'sp-eq-ring-change';
 
 function normalizeLevel(raw: unknown): CamLevel {
   const n = Number(raw);
-  if (n === 1 || n === 2 || n === 3 || n === 4 || n === 5) return n;
+  if (n === 1 || n === 2 || n === 3 || n === 4 || n === 5 || n === 6) return n;
   return 2;
 }
 
@@ -93,9 +93,9 @@ export function applyCamLevelToDocument(level: CamLevel): void {
   if (typeof document === 'undefined') return;
   const normalized = normalizeLevel(level);
   const root = document.documentElement;
-  // Keep global --sp-cam-lvl steady (1) so 5-level Cam affects ONLY equalizer dark glass buttons
   root.style.setProperty('--sp-cam-lvl', '1');
   root.dataset.eqCamLevel = String(normalized);
+  root.dataset.camLevel = String(normalized);
 }
 
 export function applyEqRingColorsToDocument(colors: EqRingColors): void {

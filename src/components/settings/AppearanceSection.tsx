@@ -497,14 +497,14 @@ export default function AppearanceSection({
                     setCamLevel(1);
                     onSetDimension('cam');
                   } else {
-                    const nextLevel = ((camLevel % 5) + 1) as CamLevel;
+                    const nextLevel = ((camLevel % 6) + 1) as CamLevel;
                     setCamLevel(nextLevel);
                   }
                 }}
                 aria-pressed={isCam}
                 title={
                   isCam
-                    ? `Cam seviye ${camLevel}/5 (sonraki seviye için dokun)`
+                    ? `Cam seviye ${camLevel}/6 (sonraki seviye için dokun)`
                     : 'Cam modunu aç (Seviye 1)'
                 }
                 className={`glass-3d-btn flex h-[32px] items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] font-bold leading-none sm:h-[34px] sm:px-3 sm:text-[12px] ${
@@ -514,19 +514,19 @@ export default function AppearanceSection({
                 Cam
               </button>
 
-              {/* 5 round Cam intensity LED indicators (1 -> 2 -> 3 -> 4 -> 5, EQ dark glass controls) */}
+              {/* 6 round Cam intensity LED indicators in compact 3x2 grid (1 -> 2 -> 3 -> 4 -> 5 -> 6) */}
               <div
-                className="ml-0.5 flex flex-shrink-0 items-center gap-[3.5px] sm:gap-[4px]"
+                className="ml-0.5 grid flex-shrink-0 grid-cols-3 gap-[3px] sm:ml-1"
                 role="status"
-                aria-label={isCam ? `Cam seviye ${camLevel} / 5` : 'Cam kapalı'}
+                aria-label={isCam ? `Cam seviye ${camLevel} / 6` : 'Cam kapalı'}
               >
-                {([1, 2, 3, 4, 5] as CamLevel[]).map((lvl) => {
+                {([1, 2, 3, 4, 5, 6] as CamLevel[]).map((lvl) => {
                   const lit = isCam && lvl <= camLevel;
                   return (
                     <span
                       key={lvl}
                       aria-hidden="true"
-                      className={`sp-cam-led sp-cam-led-5 flex-shrink-0 transition-all ${
+                      className={`sp-cam-led sp-cam-led-6 flex-shrink-0 transition-all ${
                         lit ? 'sp-cam-led-active' : ''
                       }`}
                     />
@@ -616,7 +616,7 @@ export default function AppearanceSection({
                   className={`glass-3d-btn flex h-[24px] items-center gap-1 rounded-full px-2 text-[9.5px] font-extrabold leading-none whitespace-nowrap ${
                     ringMode === 'active' ? 'glass-3d-btn-active' : ''
                   }`}
-                  title="Ekolayzer seçili tuş çerçeve rengini tüple ayarla"
+                  title="Tüm uygulamadaki aktif buton çerçeve rengini tüple ayarla"
                 >
                   <span
                     aria-hidden="true"
@@ -637,7 +637,7 @@ export default function AppearanceSection({
                   className={`glass-3d-btn flex h-[24px] items-center gap-1 rounded-full px-2 text-[9.5px] font-extrabold leading-none whitespace-nowrap ${
                     ringMode === 'passive' ? 'glass-3d-btn-active' : ''
                   }`}
-                  title="Ekolayzer pasif tuş çerçeve rengini tüple ayarla"
+                  title="Tüm uygulamadaki pasif buton ve kart çerçeve rengini tüple ayarla"
                 >
                   <span
                     aria-hidden="true"
