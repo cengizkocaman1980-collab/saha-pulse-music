@@ -46,9 +46,10 @@ function AdvancedRoleTubeInner({
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
 
-  const value = quantizePosition(channelState[role]);
+  const isTopDown = role === 'hue' || role === 'color';
+  const value = quantizePosition(channelState[role] ?? 0.5);
   // Visual vertical position (0 = top, 1 = bottom)
-  const visualPos = role === 'hue' ? value : 1 - value;
+  const visualPos = isTopDown ? value : 1 - value;
   const thumbPct = visualPos * 88 + 6;
   const gradient = buildRoleTubeGradient(role, channelState);
   const previewHex = resolveAdvancedTargetHex(channelState);
@@ -62,10 +63,10 @@ function AdvancedRoleTubeInner({
       const rect = el.getBoundingClientRect();
       if (rect.height <= 0) return;
       const pctFromTop = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
-      const nextVal = role === 'hue' ? pctFromTop : 1 - pctFromTop;
+      const nextVal = isTopDown ? pctFromTop : 1 - pctFromTop;
       onChange(role, quantizePosition(nextVal));
     },
-    [locked, role, onChange]
+    [locked, role, isTopDown, onChange]
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -119,8 +120,8 @@ function AdvancedRoleTubeInner({
   const activeHighlight = !locked && isFocused;
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col items-center gap-1 select-none">
-      {/* Tall 3D glass vertical role-specific tube */}
+    <div className="flex h-full min-h-0 min-w-[48px] flex-1 flex-shrink-0 flex-col items-center gap-1 select-none sm:min-w-[52px]">
+      {/* Slim ergonomic 3D glass vertical role-specific tube */}
       <div
         ref={trackRef}
         role="slider"
@@ -135,7 +136,7 @@ function AdvancedRoleTubeInner({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
         onKeyDown={handleKeyDown}
-        className={`relative flex w-[28px] flex-1 min-h-[168px] items-center justify-center rounded-full outline-none sm:w-[32px] ${
+        className={`relative flex w-[23px] flex-1 min-h-[168px] items-center justify-center rounded-full outline-none sm:w-[27px] ${
           locked ? 'pointer-events-none cursor-not-allowed' : 'cursor-ns-resize'
         }`}
         style={{
@@ -194,8 +195,8 @@ function AdvancedRoleTubeInner({
           <div
             className={
               activeHighlight
-                ? 'absolute left-1/2 top-0 flex h-[22px] w-[40px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-2 sm:h-[24px] sm:w-[44px]'
-                : 'absolute left-1/2 top-0 flex h-[17px] w-[34px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[1.5px] sm:h-[19px] sm:w-[38px]'
+                ? 'absolute left-1/2 top-0 flex h-[20px] w-[35px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-2 sm:h-[22px] sm:w-[39px]'
+                : 'absolute left-1/2 top-0 flex h-[16px] w-[30px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[1.5px] sm:h-[18px] sm:w-[34px]'
             }
             style={{
               backgroundColor: previewHex,
@@ -215,7 +216,7 @@ function AdvancedRoleTubeInner({
             />
             {activeHighlight && (
               <span
-                className="relative z-10 h-[3px] w-[14px] rounded-full"
+                className="relative z-10 h-[3px] w-[12px] rounded-full"
                 style={{ backgroundColor: thumbTextColor, opacity: 0.85 }}
               />
             )}
@@ -223,7 +224,7 @@ function AdvancedRoleTubeInner({
         </div>
       </div>
 
-      {/* Role label underneath each tube */}
+      {/* Role label underneath each tube — full unclipped fit */}
       <span
         className="w-full flex-shrink-0 whitespace-nowrap pt-0.5 text-center text-[9.5px] font-bold leading-tight sm:text-[10.5px]"
         style={{

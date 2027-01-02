@@ -49,6 +49,7 @@ export interface CustomTheme extends ThemePaletteValues {
       metallic: number;
       reflection: number;
       shadow: number;
+      color?: number;
     }
   >;
   createdAt: number;

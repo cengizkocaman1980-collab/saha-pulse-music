@@ -760,9 +760,12 @@ export default function AppearanceSection({
                 </div>
               </div>
 
-              {/* B) 6 ROLE-SPECIFIC VERTICAL TUBES (ZERO SMALL LOCK SWITCHES & NO NUMERIC READOUTS) */}
-              <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
-                <div className="grid min-h-0 flex-1 grid-cols-6 gap-[4px] sm:gap-2">
+              {/* B) 7 ROLE-SPECIFIC VERTICAL TUBES (Ton..Gölge + Renk) — Horizontally scrollable on compact phones so labels never collide */}
+              <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-2.5 sm:py-2.5">
+                <div
+                  className="sp-no-scrollbar flex min-h-0 flex-1 items-stretch gap-1 overflow-x-auto px-0.5 sm:gap-1.5"
+                  style={{ touchAction: 'pan-x' }}
+                >
                   {ADVANCED_TUBES.map((tube) => (
                     <AdvancedRoleTube
                       key={tube.key}

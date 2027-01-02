@@ -51,6 +51,7 @@ import type {
   TypographySettings,
 } from './lib/theme';
 import {
+  applyAdvancedRoleChange,
   applyAdvancedStudioToDocument,
   clearAdvancedStudioFromDocument,
   createDefaultAdvancedStudioState,
@@ -506,14 +507,10 @@ export default function App() {
   const handleChangeAdvancedChannel = useCallback(
     (target: AdvancedTargetKey, role: AdvancedTubeRole, nextVal: number) => {
       if (latestThemeRef.current.masterLocked) return;
-      const q = quantizePosition(nextVal);
       setAdvancedStudio((prev) => ({
         targets: {
           ...prev.targets,
-          [target]: {
-            ...prev.targets[target],
-            [role]: q,
-          },
+          [target]: applyAdvancedRoleChange(prev.targets[target], role, nextVal),
         },
       }));
     },
@@ -618,16 +615,22 @@ export default function App() {
 
       if (studioMode === 'advanced') {
         if (item.advancedTargets) {
+          const def = createDefaultAdvancedStudioState().targets;
+          const hydrate = (k: AdvancedTargetKey) => ({
+            ...def[k],
+            ...item.advancedTargets?.[k],
+            color: item.advancedTargets?.[k]?.color ?? def[k].color,
+          });
           const nextAdv: AdvancedStudioState = {
             targets: {
-              aktif: { ...item.advancedTargets.aktif },
-              pasif: { ...item.advancedTargets.pasif },
-              cerceve: { ...item.advancedTargets.cerceve },
-              fon: { ...item.advancedTargets.fon },
-              logoF: { ...item.advancedTargets.logoF },
-              logoR: { ...item.advancedTargets.logoR },
-              aktifCerceve: { ...item.advancedTargets.aktifCerceve },
-              pasifCerceve: { ...item.advancedTargets.pasifCerceve },
+              aktif: hydrate('aktif'),
+              pasif: hydrate('pasif'),
+              cerceve: hydrate('cerceve'),
+              fon: hydrate('fon'),
+              logoF: hydrate('logoF'),
+              logoR: hydrate('logoR'),
+              aktifCerceve: hydrate('aktifCerceve'),
+              pasifCerceve: hydrate('pasifCerceve'),
             },
           };
           setAdvancedStudio(nextAdv);
@@ -692,16 +695,22 @@ export default function App() {
       return;
     }
     if (studioMode === 'advanced' && next.advancedTargets) {
+      const def = createDefaultAdvancedStudioState().targets;
+      const hydrate = (k: AdvancedTargetKey) => ({
+        ...def[k],
+        ...next.advancedTargets?.[k],
+        color: next.advancedTargets?.[k]?.color ?? def[k].color,
+      });
       const nextAdv: AdvancedStudioState = {
         targets: {
-          aktif: { ...next.advancedTargets.aktif },
-          pasif: { ...next.advancedTargets.pasif },
-          cerceve: { ...next.advancedTargets.cerceve },
-          fon: { ...next.advancedTargets.fon },
-          logoF: { ...next.advancedTargets.logoF },
-          logoR: { ...next.advancedTargets.logoR },
-          aktifCerceve: { ...next.advancedTargets.aktifCerceve },
-          pasifCerceve: { ...next.advancedTargets.pasifCerceve },
+          aktif: hydrate('aktif'),
+          pasif: hydrate('pasif'),
+          cerceve: hydrate('cerceve'),
+          fon: hydrate('fon'),
+          logoF: hydrate('logoF'),
+          logoR: hydrate('logoR'),
+          aktifCerceve: hydrate('aktifCerceve'),
+          pasifCerceve: hydrate('pasifCerceve'),
         },
       };
       setAdvancedStudio(nextAdv);

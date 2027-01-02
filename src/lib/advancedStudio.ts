@@ -1,5 +1,7 @@
 import {
   COLOR_STEPS,
+  TUBE_SPECTRUM_GRADIENT,
+  getHighResRgb,
   quantizePosition,
   relativeLuminance,
   rgbToHex,
@@ -25,10 +27,11 @@ export type AdvancedTubeRole =
   | 'lightness'
   | 'metallic'
   | 'reflection'
-  | 'shadow';
+  | 'shadow'
+  | 'color';
 
 export interface AdvancedChannelState {
-  /** 0 .. 1 -> 0° .. 360° */
+  /** 0 .. 0.055 = direct Black, 0.055 .. 0.945 = 0°..360° rainbow, 0.945 .. 1 = direct White */
   hue: number;
   /** 0 .. 1 -> 0% (neutral gray/white) .. 100% (vivid) */
   saturation: number;
@@ -40,6 +43,8 @@ export interface AdvancedChannelState {
   reflection: number;
   /** 0 .. 1 -> surface drop shadow & frame/border prominence */
   shadow: number;
+  /** 0 .. 1 -> 7th tube "Renk" (direct Klasik-style full color spectrum picker) */
+  color: number;
 }
 
 export interface AdvancedStudioState {
@@ -60,6 +65,9 @@ export interface AdvancedTubeDef {
 export const STUDIO_MODE_STORAGE_KEY = 'sp_music_studio_mode';
 export const ADVANCED_STUDIO_STORAGE_KEY = 'sp_music_advanced_studio';
 
+export const HUE_BLACK_END = 0.055;
+export const HUE_WHITE_START = 0.945;
+
 export const ADVANCED_TARGETS: AdvancedTargetDef[] = [
   { key: 'aktif', label: 'Aktif Tuş' },
   { key: 'pasif', label: 'Pasif Tuş' },
@@ -78,6 +86,7 @@ export const ADVANCED_TUBES: AdvancedTubeDef[] = [
   { key: 'metallic', label: 'Metalik', shortLabel: 'Metalik' },
   { key: 'reflection', label: 'Yansıma / Cam', shortLabel: 'Yansıma' },
   { key: 'shadow', label: 'Gölge / Çerçeve', shortLabel: 'Gölge' },
+  { key: 'color', label: 'Renk', shortLabel: 'Renk' },
 ];
 
 type RGB = [number, number, number];
@@ -196,6 +205,89 @@ function hslToRgb(h: number, s: number, l: number): RGB {
   ];
 }
 
+function rgbToHsl([r, g, b]: RGB): { h: number; s: number; l: number } {
+  const r1 = r / 255;
+  const g1 = g / 255;
+  const b1 = b / 255;
+  const max = Math.max(r1, g1, b1);
+  const min = Math.min(r1, g1, b1);
+  const l = (max + min) / 2;
+  if (max === min) {
+    return { h: 0, s: 0, l };
+  }
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r1) h = ((g1 - b1) / d + (g1 < b1 ? 6 : 0)) * 60;
+  else if (max === g1) h = ((b1 - r1) / d + 2) * 60;
+  else h = ((r1 - g1) / d + 4) * 60;
+  return { h, s, l };
+}
+
+/** Maps Hue tube position (0..1) into degrees (0..360) inside the chromatic band [HUE_BLACK_END, HUE_WHITE_START] */
+function huePosToDegrees(huePos: number): number {
+  const span = HUE_WHITE_START - HUE_BLACK_END;
+  const normalized = clamp((huePos - HUE_BLACK_END) / span, 0, 1);
+  return normalized * 360;
+}
+
+/** Maps 0..360 degrees back into the chromatic band of the Hue tube */
+function degreesToHuePos(deg: number): number {
+  const span = HUE_WHITE_START - HUE_BLACK_END;
+  const norm = (((deg % 360) + 360) % 360) / 360;
+  return quantizePosition(HUE_BLACK_END + norm * span);
+}
+
+/**
+ * Applies a single tube change on an AdvancedChannelState.
+ * - Changing the 7th tube ('color' / Renk) samples Klasik Stüdyo's full color spectrum directly
+ *   and syncs hue/saturation/lightness (with metallic=0) so the user gets instant 1-swipe colors
+ *   while keeping all 6 fine-tuning tubes live-synced!
+ */
+export function applyAdvancedRoleChange(
+  ch: AdvancedChannelState,
+  role: AdvancedTubeRole,
+  nextVal: number
+): AdvancedChannelState {
+  const q = quantizePosition(nextVal);
+  if (role === 'color') {
+    const rgb = getHighResRgb(q);
+    if (rgb[0] <= 2 && rgb[1] <= 2 && rgb[2] <= 2) {
+      return {
+        ...ch,
+        hue: 0.015,
+        saturation: 0,
+        lightness: 0,
+        metallic: 0,
+        color: q,
+      };
+    }
+    if (rgb[0] >= 253 && rgb[1] >= 253 && rgb[2] >= 253) {
+      return {
+        ...ch,
+        hue: 0.985,
+        saturation: 0,
+        lightness: 1,
+        metallic: 0,
+        color: q,
+      };
+    }
+    const { h, s, l } = rgbToHsl(rgb);
+    return {
+      ...ch,
+      hue: degreesToHuePos(h),
+      saturation: quantizePosition(s),
+      lightness: quantizePosition(l),
+      metallic: 0,
+      color: q,
+    };
+  }
+  return {
+    ...ch,
+    [role]: q,
+  };
+}
+
 export function sampleMetallicStop(metallic: number): {
   rgb: RGB;
   highlight: RGB;
@@ -254,17 +346,84 @@ export interface ResolvedAdvancedMaterial {
  * Resolves a 6-role AdvancedChannelState into rich RGB tokens + anodized/pearlescent metallic gradient.
  */
 export function resolveAdvancedMaterial(ch: AdvancedChannelState): ResolvedAdvancedMaterial {
-  const hueDeg = clamp(ch.hue, 0, 1) * 360;
+  const huePos = clamp(ch.hue, 0, 1);
+  const hueDeg = huePosToDegrees(huePos);
   const sat = clamp(ch.saturation, 0, 1);
   const lig = clamp(ch.lightness, 0, 1);
   const metalVal = clamp(ch.metallic, 0, 1);
   const refl = clamp(ch.reflection, 0, 1);
   const shad = clamp(ch.shadow, 0, 1);
 
-  const pureRgb = hslToRgb(hueDeg, sat, lig);
-  const metalStrength = metalVal < 0.03 ? 0 : clamp((metalVal - 0.03) / 0.12, 0.25, 1);
+  // Direct one-tap Pure Black / Pure White zones on the Hue ("Ton") tube
+  const isDirectBlack = huePos <= 0.046;
+  const isDirectWhite = huePos >= 0.954;
+
+  let pureRgb: RGB;
+  if (isDirectBlack) {
+    pureRgb = [0, 0, 0];
+  } else if (huePos < HUE_BLACK_END) {
+    const t = (huePos - 0.046) / (HUE_BLACK_END - 0.046);
+    pureRgb = mixRgb([0, 0, 0], hslToRgb(0, sat, lig), t);
+  } else if (isDirectWhite) {
+    pureRgb = [255, 255, 255];
+  } else if (huePos > HUE_WHITE_START) {
+    const t = (huePos - HUE_WHITE_START) / (0.954 - HUE_WHITE_START);
+    pureRgb = mixRgb(hslToRgb(360, sat, lig), [255, 255, 255], t);
+  } else {
+    pureRgb = hslToRgb(hueDeg, sat, lig);
+  }
+
+  const metalStrength =
+    isDirectBlack || isDirectWhite || metalVal < 0.03
+      ? 0
+      : clamp((metalVal - 0.03) / 0.12, 0.25, 1);
 
   if (metalStrength === 0) {
+    if (isDirectBlack) {
+      const top: RGB = [20 + Math.round(refl * 18), 22 + Math.round(refl * 20), 28 + Math.round(refl * 22)];
+      const sheen: RGB = [10 + Math.round(refl * 10), 12 + Math.round(refl * 12), 16 + Math.round(refl * 14)];
+      const bottom: RGB = [0, 0, 0];
+      const border: RGB = [60 + Math.round(refl * 45), 68 + Math.round(refl * 45), 82 + Math.round(refl * 45)];
+      const glow: RGB = [90, 100, 118];
+      return {
+        base: [0, 0, 0],
+        top,
+        sheen,
+        bottom,
+        border,
+        glow,
+        metallicStrength: 0,
+        metalName: 'Siyah',
+        gradientCss: `linear-gradient(180deg, ${rgbToHex(top)} 0%, #000000 54%, #000000 100%)`,
+      };
+    }
+    if (isDirectWhite) {
+      const top: RGB = [255, 255, 255];
+      const sheen: RGB = [252, 253, 255];
+      const bottom: RGB = [
+        236 - Math.round(shad * 18),
+        240 - Math.round(shad * 18),
+        246 - Math.round(shad * 16),
+      ];
+      const border: RGB = [
+        180 - Math.round(shad * 45),
+        190 - Math.round(shad * 45),
+        204 - Math.round(shad * 45),
+      ];
+      const glow: RGB = [255, 255, 255];
+      return {
+        base: [255, 255, 255],
+        top,
+        sheen,
+        bottom,
+        border,
+        glow,
+        metallicStrength: 0,
+        metalName: 'Beyaz',
+        gradientCss: `linear-gradient(180deg, #ffffff 0%, #ffffff 54%, ${rgbToHex(bottom)} 100%)`,
+      };
+    }
+
     const lum = relativeLuminance(pureRgb);
     const top = mixRgb(pureRgb, [255, 255, 255], (lum > 0.72 ? 0.1 : 0.18) + refl * 0.2);
     const sheen = mixRgb(pureRgb, [255, 255, 255], 0.06 + refl * 0.14);
@@ -345,14 +504,22 @@ export function resolveAdvancedTargetHex(ch: AdvancedChannelState): string {
  * value 1.0 = TOP (100%), value 0.0 = BOTTOM (0%) so sliding UP increases intensity!
  */
 export function buildRoleTubeGradient(role: AdvancedTubeRole, ch: AdvancedChannelState): string {
-  const hueDeg = clamp(ch.hue, 0, 1) * 360;
+  if (role === 'color') {
+    return TUBE_SPECTRUM_GRADIENT;
+  }
+
+  const hueDeg = huePosToDegrees(clamp(ch.hue, 0, 1));
 
   if (role === 'hue') {
-    const stops: string[] = [];
+    // Thin direct Black band at top (0..5.5%), full 0°..360° rainbow in middle (5.5..94.5%), direct White band at bottom (94.5..100%)
+    const stops: string[] = ['#000000 0%', '#000000 4.6%'];
+    const span = HUE_WHITE_START - HUE_BLACK_END;
     for (let i = 0; i <= 24; i++) {
-      const p = i / 24;
-      stops.push(`${rgbToHex(hslToRgb(p * 360, 0.96, 0.52))} ${(p * 100).toFixed(1)}%`);
+      const u = i / 24;
+      const pct = (HUE_BLACK_END + u * span) * 100;
+      stops.push(`${rgbToHex(hslToRgb(u * 360, 0.96, 0.52))} ${pct.toFixed(1)}%`);
     }
+    stops.push('#ffffff 95.4%', '#ffffff 100%');
     return `linear-gradient(to bottom, ${stops.join(', ')})`;
   }
 
@@ -411,6 +578,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.72,
         shadow: 0.58,
+        color: 0.49,
       },
       pasif: {
         hue: 0.6, // dark slate navy
@@ -419,6 +587,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.58,
         shadow: 0.52,
+        color: 0.018,
       },
       cerceve: {
         hue: 0.61,
@@ -427,6 +596,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.45,
         shadow: 0.56,
+        color: 0.056,
       },
       fon: {
         hue: 0.61,
@@ -435,6 +605,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.2,
         shadow: 0.45,
+        color: 0.01,
       },
       logoF: {
         hue: 0.62,
@@ -443,6 +614,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.68,
         shadow: 0.6,
+        color: 0.55,
       },
       logoR: {
         hue: 0.52,
@@ -451,6 +623,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.75,
         shadow: 0.55,
+        color: 0.485,
       },
       aktifCerceve: {
         hue: 0.52, // vivid turquoise (#06B6D4)
@@ -459,6 +632,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.8,
         shadow: 0.66,
+        color: 0.498,
       },
       pasifCerceve: {
         hue: 0.615, // refined cobalt blue (#2563EB)
@@ -467,6 +641,7 @@ export function createDefaultAdvancedStudioState(): AdvancedStudioState {
         metallic: 0,
         reflection: 0.55,
         shadow: 0.52,
+        color: 0.57,
       },
     },
   };
@@ -503,6 +678,7 @@ function normalizeChannel(
     metallic: num(raw?.metallic, fallback.metallic),
     reflection: num(raw?.reflection, fallback.reflection),
     shadow: num(raw?.shadow, fallback.shadow),
+    color: num(raw?.color, fallback.color),
   };
 }
 
@@ -809,7 +985,12 @@ export function clearAdvancedStudioFromDocument(): void {
 
 export function getAdvancedTubeDisplayValue(role: AdvancedTubeRole, value: number): string {
   const v = clamp(value, 0, 1);
-  if (role === 'hue') return `${Math.round(v * 360)}°`;
+  if (role === 'hue') {
+    if (v <= 0.046) return 'Siyah';
+    if (v >= 0.954) return 'Beyaz';
+    return `${Math.round(huePosToDegrees(v))}°`;
+  }
+  if (role === 'color') return rgbToHex(getHighResRgb(v));
   if (role === 'metallic') return v < 0.03 ? '%0' : getMetallicLabel(v);
   return `%${Math.round(v * 100)}`;
 }

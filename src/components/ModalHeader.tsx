@@ -51,9 +51,9 @@ export default function ModalHeader({
           </svg>
         </button>
 
-        {/* Center: Full unclipped Title */}
+        {/* Center: Full unclipped Title — cleanly bounded between Back and Home buttons */}
         <h2
-          className="min-w-0 flex-1 px-1 text-center text-[13.5px] font-extrabold leading-tight whitespace-nowrap sm:text-[16px]"
+          className="min-w-0 flex-1 overflow-hidden text-ellipsis px-0.5 text-center text-[12.5px] font-extrabold leading-tight whitespace-nowrap sm:text-[15px]"
           style={{ color: 'var(--sp-frame-text)' }}
         >
           {title}
