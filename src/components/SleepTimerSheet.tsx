@@ -1,6 +1,18 @@
-import { Timer } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  AlarmClock,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Music2,
+  Search,
+  Timer,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ModalHeader from './ModalHeader';
+import type { Track } from '../lib/db';
+import { formatClock } from '../lib/alarm';
+import type { AlarmConfig } from '../lib/alarm';
 
 export const SLEEP_PRESETS: Array<{ minutes: number; label: string }> = [
   { minutes: 5, label: '5 dk' },
@@ -23,6 +35,13 @@ interface Props {
   onSet: (minutes: number | 'endOfTrack' | 'off') => void;
   remainingSeconds: number | null;
   endOfTrack: boolean;
+  alarm: AlarmConfig;
+  alarmRinging: boolean;
+  tracks: Track[];
+  onStartAlarm: (hour: number, minute: number) => void;
+  onCancelAlarm: () => void;
+  onStopAlarm: () => void;
+  onSelectAlarmTrack: (trackId: string) => void;
   onGoHome: () => void;
   onOpenSettings: () => void;
 }
@@ -239,60 +258,94 @@ export default function SleepTimerSheet({
   onSet,
   remainingSeconds,
   endOfTrack,
+  alarm,
+  alarmRinging,
+  tracks,
+  onStartAlarm,
+  onCancelAlarm,
+  onStopAlarm,
+  onSelectAlarmTrack,
   onGoHome,
   onOpenSettings,
 }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
-  const [customHours, setCustomHours] = useState(0);
-  const [customMinutes, setCustomMinutes] = useState(20);
+  const [wheelHour, setWheelHour] = useState(alarm.hour);
+  const [wheelMinute, setWheelMinute] = useState(alarm.minute);
+  const [songPickerOpen, setSongPickerOpen] = useState(false);
+  const [songQuery, setSongQuery] = useState('');
+
+  const prevOpenRef = useRef(false);
 
   useEffect(() => {
-    setHelpOpen(false);
-  }, [open]);
+    if (open && !prevOpenRef.current) {
+      setHelpOpen(false);
+      setSongPickerOpen(false);
+      setSongQuery('');
+      setWheelHour(alarm.hour);
+      setWheelMinute(alarm.minute);
+    }
+    prevOpenRef.current = open;
+  }, [open, alarm.hour, alarm.minute]);
+
+  const selectedTrack = useMemo(
+    () => (alarm.trackId ? tracks.find((t) => t.id === alarm.trackId) ?? null : null),
+    [tracks, alarm.trackId]
+  );
+
+  const filteredTracks = useMemo(() => {
+    const q = songQuery.trim().toLocaleLowerCase('tr');
+    if (!q) return tracks;
+    return tracks.filter(
+      (t) =>
+        t.title.toLocaleLowerCase('tr').includes(q) ||
+        t.artist.toLocaleLowerCase('tr').includes(q)
+    );
+  }, [tracks, songQuery]);
 
   if (!open) return null;
 
-  const active = remainingSeconds != null || endOfTrack;
-  const totalCustomMinutes = customHours * 60 + customMinutes;
-
-  const handleApplyCustom = () => {
-    if (totalCustomMinutes <= 0) return;
-    onSet(totalCustomMinutes);
-  };
+  const sleepActive = remainingSeconds != null || endOfTrack;
+  const alarmActive = alarm.enabled || alarmRinging;
+  const wheelDiffersFromArmed =
+    alarm.enabled && (wheelHour !== alarm.hour || wheelMinute !== alarm.minute);
 
   return (
     <div
       className="sp-outer-frame fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden px-2 py-1.5"
       role="dialog"
       aria-modal="true"
-      aria-label="Uyku Zamanlayıcı"
+      aria-label="Uyku Zamanlayıcı & Alarm"
     >
       <div className="sp-main-panel flex h-full w-full flex-col overflow-hidden rounded-[24px]">
         <ModalHeader
-          title="Uyku Zamanlayıcı"
+          title="Uyku Zamanlayıcı & Alarm"
           roundedTop
           onBack={onClose}
           helpOpen={helpOpen}
           onToggleHelp={() => setHelpOpen((prev) => !prev)}
           onCloseHelp={() => setHelpOpen(false)}
-          helpTitle="Uyku Zamanlayıcı"
-          helpText="Hazır sürelerden birini seçebilir, saat ve dakika çarkını kaydırarak veya ortadaki sayıya dokunup doğrudan yazarak özel süre başlatabilirsin. İşin bitince Geri (◄) tuşuyla çıkabilirsin."
+          helpTitle="Uyku Zamanlayıcı & Alarm"
+          helpText="Üst bölümdeki süreler müziği otomatik durdurur. Alt bölümdeki saat çarkı bağımsız olarak günün saatine göre alarm kurar ve seçtiğin şarkıyı otomatik çalar. İkisi aynı anda aktif kalabilir; işin bitince Geri (◄) tuşuyla çıkabilirsin."
           onGoHome={onGoHome}
           onOpenSettings={onOpenSettings}
         />
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3.5 pb-8">
-          <div className="mx-auto flex w-full max-w-md flex-col gap-3.5">
-            {/* Compact Countdown Bar — strictly auto-contrast (--sp-surface-text) */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3 pb-8">
+          <div className="mx-auto flex w-full max-w-md flex-col gap-3">
+            {/* ============================================================== */}
+            {/* ÜST BÖLÜM — UYKU ZAMANLAYICISI (GERİ SAYIM)                    */}
+            {/* ============================================================== */}
             <div className="glass-3d-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
                 <span
                   className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
                   style={{
-                    background: active
+                    background: sleepActive
                       ? 'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 55%, var(--sp-active-dark) 100%)'
                       : 'linear-gradient(180deg, var(--sp-passive-top) 0%, var(--sp-passive) 55%, var(--sp-passive-bottom) 100%)',
-                    color: active ? 'var(--sp-active-contrast)' : 'var(--sp-passive-contrast)',
+                    color: sleepActive
+                      ? 'var(--sp-active-contrast)'
+                      : 'var(--sp-passive-contrast)',
                   }}
                 >
                   <Timer size={20} strokeWidth={2.4} />
@@ -308,13 +361,13 @@ export default function SleepTimerSheet({
                       : 'Kapalı'}
                 </p>
               </div>
-              {active && (
+              {sleepActive && (
                 <button
                   type="button"
                   onClick={() => onSet('off')}
-                  className="glass-3d-btn flex h-9 flex-shrink-0 items-center justify-center rounded-xl px-3.5 text-xs font-extrabold"
+                  className="glass-3d-btn flex h-9 flex-shrink-0 items-center justify-center rounded-xl px-4 text-xs font-extrabold"
                 >
-                  İptal Et
+                  İptal
                 </button>
               )}
             </div>
@@ -341,14 +394,56 @@ export default function SleepTimerSheet({
               })}
             </div>
 
-            {/* Practical Swipe Scroll-Wheel + Direct Tap-to-Type Custom Time Picker */}
-            <div className="glass-3d-card flex flex-col gap-3 rounded-2xl p-4">
+            {/* Short End-of-Track Option (stops current track even if repeat/loop is ON) */}
+            <button
+              type="button"
+              onClick={() => onSet(endOfTrack ? 'off' : 'endOfTrack')}
+              aria-pressed={endOfTrack}
+              className={`glass-3d-btn flex h-[42px] w-full items-center justify-center rounded-2xl text-sm font-extrabold ${
+                endOfTrack ? 'glass-3d-btn-active' : ''
+              }`}
+            >
+              Şarkı Sonu
+            </button>
+
+            {/* ============================================================== */}
+            {/* ALT BÖLÜM — ALARM (GÜNÜN SAATİ, TAMAMEN BAĞIMSIZ)              */}
+            {/* ============================================================== */}
+            <div className="glass-3d-card flex flex-col gap-3 rounded-2xl p-3.5">
+              {/* Clear Alarm Status Line */}
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className="glass-3d-icon-box flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+                    style={{
+                      background: alarmActive
+                        ? 'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 55%, var(--sp-active-dark) 100%)'
+                        : 'linear-gradient(180deg, var(--sp-passive-top) 0%, var(--sp-passive) 55%, var(--sp-passive-bottom) 100%)',
+                      color: alarmActive
+                        ? 'var(--sp-active-contrast)'
+                        : 'var(--sp-passive-contrast)',
+                    }}
+                  >
+                    <AlarmClock size={20} strokeWidth={2.4} />
+                  </span>
+                  <p
+                    className="truncate font-mono text-[17px] font-black leading-tight tabular-nums sm:text-lg"
+                    style={{ color: 'var(--sp-surface-text)' }}
+                  >
+                    {alarmActive
+                      ? `${formatClock(alarm.hour, alarm.minute)} — Aktif`
+                      : 'Alarm Kapalı'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Clock-Time Scroll-Wheel + Direct Tap-to-Type Picker */}
               <div className="flex items-center justify-center gap-3.5">
                 <TimeWheelColumn
                   label="Saat"
-                  value={customHours}
+                  value={wheelHour}
                   max={23}
-                  onChange={setCustomHours}
+                  onChange={setWheelHour}
                 />
 
                 <span
@@ -361,33 +456,169 @@ export default function SleepTimerSheet({
 
                 <TimeWheelColumn
                   label="Dakika"
-                  value={customMinutes}
+                  value={wheelMinute}
                   max={59}
-                  onChange={setCustomMinutes}
+                  onChange={setWheelMinute}
                 />
               </div>
 
-              <button
-                type="button"
-                disabled={totalCustomMinutes <= 0}
-                onClick={handleApplyCustom}
-                className="glass-3d-btn glass-3d-btn-active flex h-[42px] w-full items-center justify-center rounded-2xl text-sm font-extrabold disabled:opacity-45"
-              >
-                Özel Süreyi Başlat
-              </button>
-            </div>
+              {/* Alarm Song Selection Button / Row right below wheel */}
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSongPickerOpen((prev) => !prev)}
+                  aria-expanded={songPickerOpen}
+                  className={`glass-3d-btn flex min-h-[42px] w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-left ${
+                    selectedTrack ? 'glass-3d-btn-active' : ''
+                  }`}
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <Music2 size={17} className="flex-shrink-0" strokeWidth={2.3} />
+                    <span className="min-w-0 flex-1 truncate text-xs font-extrabold sm:text-sm">
+                      {selectedTrack ? selectedTrack.title : 'Şarkı Seç'}
+                    </span>
+                  </span>
+                  <span className="flex flex-shrink-0 items-center gap-1 text-[11px] font-bold opacity-85">
+                    {selectedTrack && <span>Şarkı Seç</span>}
+                    {songPickerOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </span>
+                </button>
 
-            {/* End of Current Track Option */}
-            <button
-              type="button"
-              onClick={() => onSet('endOfTrack')}
-              aria-pressed={endOfTrack}
-              className={`glass-3d-btn flex h-[46px] w-full items-center justify-center rounded-2xl text-sm font-extrabold ${
-                endOfTrack ? 'glass-3d-btn-active' : ''
-              }`}
-            >
-              Çalan şarkı bitince dur
-            </button>
+                {/* Inline Expandable Track Picker (never auto-closes screen or list on pick) */}
+                {songPickerOpen && (
+                  <div className="sp-inset-surface flex flex-col gap-2 rounded-2xl p-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      {tracks.length > 5 ? (
+                        <div className="relative min-w-0 flex-1">
+                          <Search
+                            size={14}
+                            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 opacity-65"
+                            style={{ color: 'var(--sp-surface-muted)' }}
+                          />
+                          <input
+                            type="text"
+                            value={songQuery}
+                            onChange={(e) => setSongQuery(e.target.value)}
+                            placeholder="Şarkı ara..."
+                            className="glass-3d-inset h-8 w-full rounded-xl pl-8 pr-2.5 text-xs font-semibold outline-none"
+                            style={{ color: 'var(--sp-surface-text)' }}
+                          />
+                        </div>
+                      ) : (
+                        <span
+                          className="pl-1 text-xs font-extrabold"
+                          style={{ color: 'var(--sp-surface-muted)' }}
+                        >
+                          Şarkı Seç
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSongPickerOpen(false)}
+                        className="glass-3d-btn flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl"
+                        aria-label="Şarkı listesini kapat"
+                        title="Kapat"
+                      >
+                        <X size={15} strokeWidth={2.5} />
+                      </button>
+                    </div>
+
+                    {tracks.length === 0 ? (
+                      <p
+                        className="px-2 py-3 text-center text-xs font-semibold"
+                        style={{ color: 'var(--sp-surface-muted)' }}
+                      >
+                        Kitaplıkta henüz şarkı yok.
+                      </p>
+                    ) : filteredTracks.length === 0 ? (
+                      <p
+                        className="px-2 py-3 text-center text-xs font-semibold"
+                        style={{ color: 'var(--sp-surface-muted)' }}
+                      >
+                        Aramaya uyan şarkı bulunamadı.
+                      </p>
+                    ) : (
+                      <div className="flex max-h-[196px] flex-col gap-1.5 overflow-y-auto pr-0.5">
+                        {filteredTracks.map((track) => {
+                          const isSelected = alarm.trackId === track.id;
+                          return (
+                            <button
+                              key={track.id}
+                              type="button"
+                              onClick={() => onSelectAlarmTrack(track.id)}
+                              aria-pressed={isSelected}
+                              className={`glass-3d-btn flex min-h-[38px] w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left ${
+                                isSelected ? 'glass-3d-btn-active' : ''
+                              }`}
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-xs font-extrabold leading-tight">
+                                  {track.title}
+                                </span>
+                                {track.artist && (
+                                  <span className="block truncate text-[10.5px] leading-tight opacity-75">
+                                    {track.artist}
+                                  </span>
+                                )}
+                              </span>
+                              {isSelected && (
+                                <Check size={15} strokeWidth={2.8} className="flex-shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Short Single-Word Action Buttons: Başlat / İptal / Durdur */}
+              {alarmRinging ? (
+                <button
+                  type="button"
+                  onClick={onStopAlarm}
+                  className="glass-3d-btn glass-3d-btn-active flex h-[42px] w-full items-center justify-center rounded-2xl text-sm font-extrabold"
+                >
+                  Durdur
+                </button>
+              ) : alarm.enabled ? (
+                wheelDiffersFromArmed ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onStartAlarm(wheelHour, wheelMinute)}
+                      className="glass-3d-btn glass-3d-btn-active flex h-[42px] w-full items-center justify-center rounded-2xl text-sm font-extrabold"
+                    >
+                      Başlat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onCancelAlarm}
+                      className="glass-3d-btn flex h-[42px] w-full items-center justify-center rounded-2xl text-sm font-extrabold"
+                    >
+                      İptal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onCancelAlarm}
+                    className="glass-3d-btn flex h-[42px] w-full items-center justify-center rounded-2xl text-sm font-extrabold"
+                  >
+                    İptal
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onStartAlarm(wheelHour, wheelMinute)}
+                  className="glass-3d-btn glass-3d-btn-active flex h-[42px] w-full items-center justify-center rounded-2xl text-sm font-extrabold"
+                >
+                  Başlat
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

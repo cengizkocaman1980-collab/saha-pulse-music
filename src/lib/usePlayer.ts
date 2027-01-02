@@ -227,6 +227,38 @@ export function usePlayer(onTracksChanged: () => void) {
     }
   }, [ensureEq, getAudio, playIndex]);
 
+  const pausePlayback = useCallback(() => {
+    const audio = getAudio();
+    const eq = eqRef.current;
+    if (!audio.paused) {
+      if (eq && eq.isReady()) {
+        eq.fadeToAndThen(0, 20, () => {
+          audio.pause();
+          setState((s) => ({ ...s, isPlaying: false }));
+        });
+      } else {
+        audio.pause();
+        setState((s) => ({ ...s, isPlaying: false }));
+      }
+    } else {
+      setState((s) => (s.isPlaying ? { ...s, isPlaying: false } : s));
+    }
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+  }, [getAudio]);
+
+  const prepareAudio = useCallback(() => {
+    const eq = ensureEq();
+    eq.resume();
+  }, [ensureEq]);
+
+  const ensureAudibleForAlarm = useCallback(() => {
+    const nextVol = volumeRef.current < 0.2 ? 0.75 : volumeRef.current;
+    volumeRef.current = nextVol;
+    mutedRef.current = false;
+    applyVolumeSmooth(nextVol, false);
+    setState((s) => ({ ...s, volume: nextVol, muted: false }));
+  }, [applyVolumeSmooth]);
+
   const next = useCallback(
     (userInitiated = true) => {
       const queue = queueRef.current;
@@ -451,6 +483,7 @@ export function usePlayer(onTracksChanged: () => void) {
       if (sleepEndOfTrackRef.current) {
         clearSleepTimer();
         audio.pause();
+        setState((s) => ({ ...s, isPlaying: false }));
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
         return;
       }
@@ -505,6 +538,9 @@ export function usePlayer(onTracksChanged: () => void) {
     playTracks,
     playIndex,
     togglePlay,
+    pausePlayback,
+    prepareAudio,
+    ensureAudibleForAlarm,
     next,
     prev,
     seek,

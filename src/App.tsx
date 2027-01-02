@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   ChevronDown,
   Heart,
   Library,
@@ -29,6 +30,14 @@ import { migrateTrackMeta, parseId3, probeDuration, resolveTrackMeta } from './l
 import { usePlayer } from './lib/usePlayer';
 import type { EqSettings } from './lib/equalizer';
 import type { SleepTimerMode } from './lib/usePlayer';
+import {
+  computeNextAlarmTimestamp,
+  FallbackAlarmChime,
+  formatClock,
+  loadAlarmConfig,
+  saveAlarmConfig,
+} from './lib/alarm';
+import type { AlarmConfig } from './lib/alarm';
 import {
   applyTypographyToDocument,
   createDefaultTheme,
@@ -119,6 +128,8 @@ export default function App() {
   const [eqOpen, setEqOpen] = useState(false);
   const [sleepOpen, setSleepOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [alarm, setAlarm] = useState<AlarmConfig>(loadAlarmConfig);
+  const [alarmRinging, setAlarmRinging] = useState(false);
 
   const [themeSettings, setThemeSettings] = useState<ThemeSettings>(loadThemeSettings);
   const [studioMode, setStudioMode] = useState<StudioMode>(loadStudioMode);
@@ -150,8 +161,13 @@ export default function App() {
   const latestAdvRef = useRef<AdvancedStudioState>(advancedStudio);
   const latestTypoRef = useRef<TypographySettings>(typography);
   const tracksRef = useRef<Track[]>([]);
+  const alarmRef = useRef<AlarmConfig>(alarm);
+  const alarmRingingRef = useRef<boolean>(alarmRinging);
+  const alarmChimeRef = useRef<FallbackAlarmChime | null>(null);
 
   tracksRef.current = tracks;
+  alarmRef.current = alarm;
+  alarmRingingRef.current = alarmRinging;
   latestThemeRef.current = themeSettings;
   latestAdvRef.current = advancedStudio;
   latestTypoRef.current = typography;
@@ -226,6 +242,18 @@ export default function App() {
   useEffect(() => {
     saveTrackScreenThemes(trackScreenThemes);
   }, [trackScreenThemes]);
+
+  // Persist independent clock-time alarm config
+  useEffect(() => {
+    saveAlarmConfig(alarm);
+  }, [alarm]);
+
+  // Clean up fallback alarm chime on unmount
+  useEffect(() => {
+    return () => {
+      alarmChimeRef.current?.stop();
+    };
+  }, []);
 
   // Hydrate object URLs for uploaded/downloaded screen theme media stored in IndexedDB
   const screenThemeUrlsRef = useRef<Record<string, string>>({});
@@ -835,6 +863,90 @@ export default function App() {
   }, []);
 
   const player = usePlayer(onTracksChanged);
+  const { prepareAudio, pausePlayback, ensureAudibleForAlarm, playTracks } = player;
+
+  // Independent clock-time alarm controls (never cancel or modify Sleep Timer)
+  const handleStartAlarm = useCallback(
+    (hour: number, minute: number) => {
+      prepareAudio();
+      alarmChimeRef.current?.stop();
+      setAlarmRinging(false);
+      setAlarm((prev) => ({
+        ...prev,
+        enabled: true,
+        hour,
+        minute,
+        nextTriggerAt: computeNextAlarmTimestamp(hour, minute),
+      }));
+    },
+    [prepareAudio]
+  );
+
+  const handleCancelAlarm = useCallback(() => {
+    alarmChimeRef.current?.stop();
+    setAlarmRinging(false);
+    setAlarm((prev) => ({
+      ...prev,
+      enabled: false,
+      nextTriggerAt: null,
+    }));
+  }, []);
+
+  const handleStopAlarm = useCallback(() => {
+    alarmChimeRef.current?.stop();
+    setAlarmRinging(false);
+    pausePlayback();
+    setAlarm((prev) => ({
+      ...prev,
+      enabled: false,
+      nextTriggerAt: null,
+    }));
+  }, [pausePlayback]);
+
+  const handleSelectAlarmTrack = useCallback((trackId: string) => {
+    setAlarm((prev) => ({
+      ...prev,
+      trackId,
+    }));
+  }, []);
+
+  // 1-second independent clock watcher for Alarm (stable deps so playback ticks never reset interval)
+  useEffect(() => {
+    const checkAlarm = () => {
+      const current = alarmRef.current;
+      if (!current.enabled || alarmRingingRef.current || current.nextTriggerAt == null) return;
+      if (Date.now() < current.nextTriggerAt) return;
+
+      alarmRingingRef.current = true;
+      setAlarmRinging(true);
+      setAlarm((prev) => ({
+        ...prev,
+        enabled: false,
+        nextTriggerAt: null,
+      }));
+
+      const allTracks = tracksRef.current;
+      const selectedIdx = current.trackId
+        ? allTracks.findIndex((t) => t.id === current.trackId)
+        : -1;
+      const targetIdx = selectedIdx >= 0 ? selectedIdx : allTracks.length > 0 ? 0 : -1;
+
+      if (targetIdx >= 0) {
+        ensureAudibleForAlarm();
+        void playTracks(allTracks, targetIdx);
+      } else {
+        if (!alarmChimeRef.current) {
+          alarmChimeRef.current = new FallbackAlarmChime();
+        }
+        alarmChimeRef.current.start();
+      }
+    };
+
+    const id = window.setInterval(checkAlarm, 1000);
+    return () => {
+      window.clearInterval(id);
+    };
+  }, [ensureAudibleForAlarm, playTracks]);
 
   const handleFiles = useCallback(
     async (fileList: FileList | null) => {
@@ -1290,7 +1402,12 @@ export default function App() {
         onGoHome={goHome}
         onOpenSettings={openSettingsFromAnyScreen}
         onOpenSleepTimer={() => setSleepOpen(true)}
-        sleepActive={player.sleepRemaining != null || player.sleepEndOfTrack}
+        sleepActive={
+          player.sleepRemaining != null ||
+          player.sleepEndOfTrack ||
+          alarm.enabled ||
+          alarmRinging
+        }
         floatingBarEnabled={floatingBarEnabled}
         onToggleFloatingBar={toggleFloatingBar}
       />
@@ -1337,6 +1454,13 @@ export default function App() {
         }}
         remainingSeconds={player.sleepRemaining}
         endOfTrack={player.sleepEndOfTrack}
+        alarm={alarm}
+        alarmRinging={alarmRinging}
+        tracks={tracks}
+        onStartAlarm={handleStartAlarm}
+        onCancelAlarm={handleCancelAlarm}
+        onStopAlarm={handleStopAlarm}
+        onSelectAlarmTrack={handleSelectAlarmTrack}
       />
 
       <SettingsModal
@@ -1378,6 +1502,9 @@ export default function App() {
         onOpenSleepTimer={() => setSleepOpen(true)}
         sleepRemaining={player.sleepRemaining}
         sleepEndOfTrack={player.sleepEndOfTrack}
+        alarmTimeLabel={
+          alarm.enabled || alarmRinging ? formatClock(alarm.hour, alarm.minute) : null
+        }
         trackCount={tracks.length}
         playlistCount={playlists.length}
         appVersion={APP_VERSION}
@@ -1387,6 +1514,42 @@ export default function App() {
         floatingBarEnabled={floatingBarEnabled}
         onToggleFloatingBar={toggleFloatingBar}
       />
+
+      {/* Active Ringing Alarm Banner (when Sleep/Alarm sheet is closed) */}
+      {alarmRinging && !sleepOpen && (
+        <div
+          className="fixed inset-x-0 top-[70px] z-[92] flex justify-center px-3"
+          role="alert"
+        >
+          <div className="glass-3d-card flex w-full max-w-sm items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 shadow-2xl">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className="glass-3d-icon-box flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
+                style={{
+                  background:
+                    'linear-gradient(180deg, var(--sp-active-bright) 0%, var(--sp-active) 55%, var(--sp-active-dark) 100%)',
+                  color: 'var(--sp-active-contrast)',
+                }}
+              >
+                <AlarmClock size={18} strokeWidth={2.4} />
+              </span>
+              <span
+                className="truncate font-mono text-sm font-black tabular-nums"
+                style={{ color: 'var(--sp-surface-text)' }}
+              >
+                {formatClock(alarm.hour, alarm.minute)} — Aktif
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleStopAlarm}
+              className="glass-3d-btn glass-3d-btn-active flex h-9 flex-shrink-0 items-center justify-center rounded-xl px-4 text-xs font-extrabold"
+            >
+              Durdur
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Short theme switch / Tema Kilidi toast */}
       {themeToast && !autoUpdate.updating && (

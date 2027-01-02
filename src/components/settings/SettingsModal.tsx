@@ -102,6 +102,7 @@ interface Props {
   onOpenSleepTimer: () => void;
   sleepRemaining: number | null;
   sleepEndOfTrack: boolean;
+  alarmTimeLabel?: string | null;
   trackCount: number;
   playlistCount: number;
   appVersion: string;
@@ -191,6 +192,7 @@ export default function SettingsModal({
   onOpenSleepTimer,
   sleepRemaining,
   sleepEndOfTrack,
+  alarmTimeLabel,
   trackCount,
   playlistCount,
   appVersion,
@@ -393,7 +395,12 @@ export default function SettingsModal({
           rgbToHex(getHighResRgb(themeSettings.channels.fon)),
         ];
 
-  const sleepBadge = formatSleepBadge(sleepRemaining, sleepEndOfTrack);
+  const sleepOnlyBadge = formatSleepBadge(sleepRemaining, sleepEndOfTrack);
+  const sleepBadge = alarmTimeLabel
+    ? sleepOnlyBadge === 'Kapalı'
+      ? `⏰ ${alarmTimeLabel}`
+      : `${sleepOnlyBadge} • ⏰ ${alarmTimeLabel}`
+    : sleepOnlyBadge;
   const activeHelp = HELP_MAP[view];
 
   return (
@@ -552,10 +559,10 @@ export default function SettingsModal({
                 </span>
                 <span className="min-w-0 flex-1 overflow-hidden">
                   <span className="sp-fs-sm block truncate font-bold leading-snug">
-                    Uyku Zamanlayıcı
+                    Uyku Zamanlayıcı & Alarm
                   </span>
                   <span className="block truncate text-[11px] leading-tight opacity-80">
-                    Otomatik duraklatma
+                    Otomatik duraklatma ve alarm
                   </span>
                 </span>
                 <span className="glass-3d-pill-badge flex-shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold leading-none tabular-nums">
