@@ -599,19 +599,21 @@ export default function PlayerBar(props: PlayerBarProps) {
                       {renderCoverStage(false)}
                     </button>
 
-                    {/* Fully visible square Fullscreen button pinned at bottom-right corner of cover stage */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        enterFullscreen();
-                      }}
-                      aria-label="Tam ekran"
-                      title="Tam ekran"
-                      className="glass-3d-btn absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-xl"
-                    >
-                      <FullscreenEnterIcon />
-                    </button>
+                    {/* Fully visible square Fullscreen button pinned at top-left corner of cover stage */}
+                    <div className="absolute top-[10px] left-[10px] z-10">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          enterFullscreen();
+                        }}
+                        aria-label="Tam ekran"
+                        title="Tam ekran"
+                        className="glass-3d-btn flex h-9 w-9 items-center justify-center rounded-xl"
+                      >
+                        <FullscreenEnterIcon />
+                      </button>
+                    </div>
                   </>
                 ) : (
                   <div className="relative h-full w-full">
