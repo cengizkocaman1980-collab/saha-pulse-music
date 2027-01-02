@@ -1956,11 +1956,36 @@ html[data-dimension="cam"][data-eq-cam-level="6"] .glass-3d-pill-badge {
      and Tube 6 (Gölge / Çerçeve depth & border thickness).
    ================================================================= */
 
-/* Ultra-compact 3x2 green LED dots inside Gelişmiş Stüdyo's single-row Cam button */
+/* Ultra-compact 3x2 green LED dots inside Gelişmiş Stüdyo */
 .sp-cam-led-adv {
   width: 5px;
   height: 5px;
   border-width: 0.75px;
+}
+
+/* External 3x2 green LED indicator dots inside the Ev/Kilit-sized box */
+.sp-cam-led-adv-box {
+  width: 7px;
+  height: 7px;
+  border-width: 1px;
+}
+
+/* Smooth animated close pulling Görünüm Menüsü & Temalar into the top-left SP Logo corner */
+@keyframes sp-shrink-to-logo {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-44%, -46%, 0) scale(0.08);
+  }
+}
+
+.sp-modal-shrink-to-logo {
+  transform-origin: top left;
+  animation: sp-shrink-to-logo 370ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  will-change: transform, opacity;
 }
 
 /* Metallic / anodized multi-stop surface gradients for frame, console shell & main panel (Mat & Cam) */

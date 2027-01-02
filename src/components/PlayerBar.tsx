@@ -28,9 +28,7 @@ import {
   loadTrackLyrics,
   saveTrackLyrics,
 } from '../lib/lyrics';
-import AudioVisualizer from './AudioVisualizer';
 import { LyricsEditorModal, LyricsView } from './LyricsView';
-import SahaPulseLogo from './SahaPulseLogo';
 import ScreenThemeBackdrop from './ScreenThemeBackdrop';
 
 export interface PlayerBarProps {
@@ -117,7 +115,6 @@ export default function PlayerBar(props: PlayerBarProps) {
     activeScreenTheme,
     activeScreenThemeUrl,
     activeScreenThemeMeta,
-    getAnalyser,
     isPlaying,
     currentTime,
     duration,
@@ -246,9 +243,10 @@ export default function PlayerBar(props: PlayerBarProps) {
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
   const artistAlbumLine = [track.artist, track.album].filter(Boolean).join(' • ');
 
-  // Visual priority for tube mode without artwork
-  const isTubeMode = activeScreenTheme.kind === 'tube';
-  const showVinylFallback = isTubeMode && !artworkUrl;
+  // Per-track visual check: true only when this track explicitly has a custom visual or Buz Cam Işığı
+  const hasSavedTrackVisual =
+    (activeScreenTheme.kind === 'custom' && Boolean(activeScreenThemeUrl)) ||
+    activeScreenTheme.kind === 'preset';
 
   const handleClosePlayer = () => {
     exitFullscreen();
@@ -296,10 +294,25 @@ export default function PlayerBar(props: PlayerBarProps) {
   };
 
   const renderCoverStage = (fullscreen: boolean) => {
+    // 1) If this track has a per-track uploaded photo/GIF/video or Buz Cam Işığı, always show it
+    if (hasSavedTrackVisual) {
+      return (
+        <ScreenThemeBackdrop
+          selection={activeScreenTheme}
+          mediaUrl={activeScreenThemeUrl}
+          mediaMeta={activeScreenThemeMeta}
+          artworkUrl={artworkUrl}
+          isPlaying={isPlaying}
+          showArtworkWhenTube={false}
+          className="h-full w-full rounded-[inherit]"
+        />
+      );
+    }
+
+    // 2) Embedded cover art belonging to this track
     if (artworkUrl) {
       return (
         <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[inherit] p-5 sm:p-7">
-          {/* Soft ambient blurred glow from embedded artwork */}
           <img
             src={artworkUrl}
             alt=""
@@ -324,61 +337,14 @@ export default function PlayerBar(props: PlayerBarProps) {
       );
     }
 
-    if (showVinylFallback) {
-      return (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[inherit] px-5 py-4">
-          <div
-            className="pointer-events-none absolute -inset-[2px]"
-            style={{
-              background:
-                'linear-gradient(180deg, var(--sp-music-bg-top) 0%, var(--sp-music-bg) 52%, var(--sp-music-bg-bottom) 100%)',
-            }}
-          />
-          {/* Subtle ambient radial aura */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-45"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 42%, var(--sp-active-soft) 0%, transparent 62%)',
-            }}
-          />
-          {/* Refined SP Vinyl / Cover Disc */}
-          <div
-            className={`sp-cover-disc relative z-10 flex items-center justify-center rounded-full border-2 border-white/22 ${
-              isPlaying ? 'sp-cover-disc-spinning' : ''
-            } ${
-              fullscreen
-                ? 'h-[min(56vw,38vh)] w-[min(56vw,38vh)] max-h-[310px] max-w-[310px]'
-                : 'h-[min(36vw,22vh)] w-[min(36vw,22vh)] max-h-[168px] max-w-[168px]'
-            }`}
-          >
-            <div className="pointer-events-none flex items-center justify-center rounded-full border border-white/20 bg-black/28 p-2.5 shadow-inner backdrop-blur-[1px]">
-              <SahaPulseLogo variant={fullscreen ? 'lg' : 'badge'} />
-            </div>
-          </div>
-
-          {/* Subtle live rhythm bars beneath the disc */}
-          <div
-            className={`pointer-events-none relative z-10 mt-3 w-full max-w-xs ${
-              fullscreen ? 'h-12' : 'h-8'
-            }`}
-          >
-            <AudioVisualizer getAnalyser={getAnalyser} isPlaying={isPlaying} />
-          </div>
-        </div>
-      );
-    }
-
-    // Selected preset / uploaded media theme keeps full edge-to-edge backdrop
+    // 3) No saved visual for this track -> keep stage cleanly blank/empty
     return (
-      <ScreenThemeBackdrop
-        selection={activeScreenTheme}
-        mediaUrl={activeScreenThemeUrl}
-        mediaMeta={activeScreenThemeMeta}
-        artworkUrl={artworkUrl}
-        isPlaying={isPlaying}
-        showArtworkWhenTube
-        className="h-full w-full rounded-[inherit]"
+      <div
+        className="relative h-full w-full overflow-hidden rounded-[inherit]"
+        style={{
+          background:
+            'linear-gradient(180deg, var(--sp-music-bg-top) 0%, var(--sp-music-bg) 52%, var(--sp-music-bg-bottom) 100%)',
+        }}
       />
     );
   };
@@ -515,17 +481,17 @@ export default function PlayerBar(props: PlayerBarProps) {
         </div>
       </div>
 
-      {/* Full "Şimdi Çalıyor" Sheet — 4-side outer frame (--sp-frame) + single rounded main card (--sp-bg) */}
+      {/* Full "Şimdi Çalıyor" Sheet — Edge-to-edge full phone screen (100vw x 100dvh) */}
       {open && (
-        <div className="sp-outer-frame fixed inset-0 z-50 flex flex-col">
-          {/* Separate top header bar above the outer frame gap */}
-          <header className="glass-3d-topbar flex flex-shrink-0 items-center justify-between gap-1 px-2.5 py-2">
+        <div className="sp-outer-frame fixed inset-0 z-50 m-0 flex h-dvh w-screen flex-col overflow-hidden p-0">
+          {/* Top header bar — Down arrow, Ev, Ayar, 3-dot buttons enlarged to match bottom EQ button (h-9 w-9) */}
+          <header className="glass-3d-topbar flex flex-shrink-0 items-center justify-between gap-1.5 px-2.5 py-2">
             <button
               onClick={handleClosePlayer}
-              className="glass-3d-btn flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-xl"
+              className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
               aria-label="Kapat"
             >
-              <ChevronDown size={20} />
+              <ChevronDown size={21} strokeWidth={2.4} />
             </button>
 
             {/* Dual Stage Switcher: Kapak | Sözler */}
@@ -534,18 +500,18 @@ export default function PlayerBar(props: PlayerBarProps) {
                 type="button"
                 onClick={() => setStageMode('cover')}
                 aria-pressed={stageMode === 'cover'}
-                className={`glass-3d-btn flex h-[30px] items-center gap-1 rounded-full px-2 text-[11px] font-extrabold whitespace-nowrap sm:px-2.5 sm:text-xs ${
+                className={`glass-3d-btn flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold whitespace-nowrap sm:px-3 sm:text-xs ${
                   stageMode === 'cover' ? 'glass-3d-btn-active' : ''
                 }`}
               >
-                <Disc3 size={12} />
+                <Disc3 size={13} />
                 <span>Kapak</span>
               </button>
               <button
                 type="button"
                 onClick={() => setStageMode('lyrics')}
                 aria-pressed={stageMode === 'lyrics'}
-                className={`glass-3d-btn flex h-[30px] items-center gap-1 rounded-full px-2 text-[11px] font-extrabold whitespace-nowrap sm:px-2.5 sm:text-xs ${
+                className={`glass-3d-btn flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-extrabold whitespace-nowrap sm:px-3 sm:text-xs ${
                   stageMode === 'lyrics' ? 'glass-3d-btn-active' : ''
                 }`}
               >
@@ -553,13 +519,13 @@ export default function PlayerBar(props: PlayerBarProps) {
               </button>
             </div>
 
-            <div className="flex flex-shrink-0 items-center gap-1">
+            <div className="flex flex-shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={onGoHome}
                 aria-label="Ana menü"
                 title="Ana menü"
-                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
+                className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-[17px] leading-none"
               >
                 <span aria-hidden="true">🏡</span>
               </button>
@@ -568,7 +534,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 onClick={onOpenSettings}
                 aria-label="Ayarlar"
                 title="Ayarlar"
-                className="glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl text-[14px] leading-none"
+                className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-[17px] leading-none"
               >
                 <span aria-hidden="true">⚙️</span>
               </button>
@@ -586,13 +552,13 @@ export default function PlayerBar(props: PlayerBarProps) {
                     ? 'Gezinen çubuk açık (kapatmak için dokun)'
                     : 'Gezinen çubuk kapalı (açmak için dokun)'
                 }
-                className={`glass-3d-btn flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-xl ${
+                className={`glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl ${
                   floatingBarEnabled ? 'glass-3d-btn-active' : ''
                 }`}
               >
                 <svg
                   viewBox="0 0 24 24"
-                  className="h-[17px] w-[17px]"
+                  className="h-[19px] w-[19px]"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.1"
@@ -609,12 +575,15 @@ export default function PlayerBar(props: PlayerBarProps) {
             </div>
           </header>
 
-          {/* Visible 4-side outer frame padding (10-12px) around ONE single rounded main player card */}
-          <div className="flex min-h-0 flex-1 flex-col px-[10px] pb-[12px] pt-[10px] sm:px-3.5 sm:pb-3.5 sm:pt-3">
-            <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] p-[9px] sm:p-[10px]">
+          {/* Edge-to-edge full phone screen body (zero outer card gaps or border-radius) */}
+          <div className="flex min-h-0 flex-1 flex-col p-0">
+            <div
+              className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 p-2 sm:p-2.5"
+              style={{ border: 'none' }}
+            >
               {/* Enlarged "Müzik Player Ekranı" Dual Stage Box (tap or swipe Kapak <-> Sözler) */}
               <div
-                className="sp-stage-bezel relative mb-3 min-h-[180px] w-full flex-1 overflow-hidden"
+                className="sp-stage-bezel relative mb-3 min-h-[190px] w-full flex-1 overflow-hidden"
                 onPointerDown={handleStagePointerDown}
                 onPointerUp={handleStagePointerUp}
                 style={{ touchAction: 'pan-y' }}
@@ -630,7 +599,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                       {renderCoverStage(false)}
                     </button>
 
-                    {/* Square Fullscreen button pinned bottom-right inside Kapak box */}
+                    {/* Fully visible square Fullscreen button pinned at bottom-right corner of cover stage */}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -639,7 +608,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                       }}
                       aria-label="Tam ekran"
                       title="Tam ekran"
-                      className="glass-3d-btn absolute bottom-[10px] right-[10px] z-[5] flex h-[34px] w-[34px] items-center justify-center rounded-xl"
+                      className="glass-3d-btn absolute bottom-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-xl"
                     >
                       <FullscreenEnterIcon />
                     </button>

@@ -10,6 +10,8 @@ interface DialogRequest {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  hideCancel?: boolean;
+  diskIconOnly?: boolean;
   defaultValue?: string;
   placeholder?: string;
   danger?: boolean;
@@ -79,7 +81,8 @@ export function spPrompt(
   message: string,
   defaultValue = '',
   title = 'Giriş',
-  placeholder = ''
+  placeholder = '',
+  options?: { hideCancel?: boolean; diskIconOnly?: boolean }
 ): Promise<string | null> {
   return enqueue<string | null>({
     kind: 'prompt',
@@ -89,6 +92,8 @@ export function spPrompt(
     placeholder,
     confirmLabel: 'Kaydet',
     cancelLabel: 'İptal',
+    hideCancel: options?.hideCancel,
+    diskIconOnly: options?.diskIconOnly,
   });
 }
 
@@ -179,7 +184,7 @@ export default function SpDialogHost() {
         )}
 
         <div className="flex items-center justify-end gap-2.5">
-          {req.kind !== 'alert' && (
+          {req.kind !== 'alert' && !req.hideCancel && (
             <button
               type="button"
               onClick={handleCancel}
@@ -191,12 +196,25 @@ export default function SpDialogHost() {
           <button
             type="button"
             onClick={handleConfirm}
-            className={`glass-3d-btn flex min-h-[42px] items-center gap-1.5 rounded-2xl px-5 text-sm font-extrabold ${
-              req.danger ? '' : 'glass-3d-btn-active'
-            }`}
+            aria-label={req.confirmLabel ?? 'Kaydet'}
+            title={req.confirmLabel ?? 'Kaydet'}
+            className={`glass-3d-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl text-sm font-extrabold ${
+              req.diskIconOnly ? 'w-[56px] px-0' : 'px-5'
+            } ${req.danger ? '' : 'glass-3d-btn-active'}`}
           >
-            <Check size={16} />
-            {req.confirmLabel ?? 'Tamam'}
+            {req.diskIconOnly ? (
+              <span
+                aria-hidden="true"
+                className="text-[22px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.38)]"
+              >
+                💾
+              </span>
+            ) : (
+              <>
+                <Check size={16} />
+                {req.confirmLabel ?? 'Tamam'}
+              </>
+            )}
           </button>
         </div>
       </div>

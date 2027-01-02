@@ -94,7 +94,6 @@ export default function EqThemePickerModal({
                   type="button"
                   onClick={() => {
                     onSelect(theme.id);
-                    onClose();
                   }}
                   aria-pressed={selected}
                   className={`glass-3d-btn flex h-auto min-h-[54px] w-full flex-shrink-0 items-center gap-[12px] rounded-[20px] px-[14px] py-[8px] text-left ${

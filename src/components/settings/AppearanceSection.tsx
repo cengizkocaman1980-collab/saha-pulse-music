@@ -49,6 +49,7 @@ interface Props {
   advancedStudio: AdvancedStudioState;
   customThemes: CustomTheme[];
   activeScreenTheme: ScreenThemeSelection;
+  currentTrackTitle?: string | null;
   uploadedScreenThemes: UploadedScreenThemeMeta[];
   screenThemeUrls: Record<string, string>;
   onSelectStudioMode: (mode: StudioMode) => void;
@@ -84,6 +85,7 @@ export default function AppearanceSection({
   advancedStudio,
   customThemes,
   activeScreenTheme,
+  currentTrackTitle = null,
   uploadedScreenThemes,
   screenThemeUrls,
   onSelectStudioMode,
@@ -373,10 +375,13 @@ export default function AppearanceSection({
   const fineAdjustDisabled = advLocked;
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col p-1.5 sm:p-2">
-      {/* Outer frame (--sp-frame) + Inner live Fon canvas (--sp-bg) */}
-      <div className="glass-3d-console-outer flex h-full min-h-0 flex-col rounded-[26px] p-1.5 sm:p-2">
-        <div className="glass-3d-console-inner flex h-full min-h-0 flex-col gap-1.5 rounded-[20px] p-2 sm:gap-2 sm:p-2.5">
+    <div className="relative m-0 flex h-dvh w-screen min-h-0 flex-col p-0">
+      {/* Full edge-to-edge phone screen canvas (zero outer card margins or border-radius) */}
+      <div className="glass-3d-console-outer flex h-full w-full min-h-0 flex-col rounded-none border-0 p-0">
+        <div
+          className="glass-3d-console-inner flex h-full w-full min-h-0 flex-col gap-1.5 rounded-none border-0 p-2 sm:gap-2 sm:p-2.5"
+          style={{ border: 'none' }}
+        >
           {studioMode === 'classic' ? (
             <>
               {/* ================================================================
@@ -649,23 +654,26 @@ export default function AppearanceSection({
               {/* ================================================================
                   GELİŞMİŞ STÜDYO (6 GÖREVLİ TÜPLÜ RENK & MATERYAL STÜDYOSU)
                   ================================================================ */}
-              {/* A) SINGLE TOP ROW: [SP Logo] [Modern] [Mat] [Cam + 3x2 LED] [🔒/🔓] [🏡] */}
-              <div className="sp-console-inset flex flex-shrink-0 items-center gap-1.5 rounded-2xl px-2 py-1.5 sm:gap-2 sm:px-2.5">
+              {/* A) CLEAN 2-ROW TOP BAR:
+                    Left: [SP Logo]
+                    Right Row 1: [Modern] [Mat] [Cam] (full uncramped text)
+                    Right Row 2: [🔒/🔓 Kilit] [🏡 Ev] [3×2 Yeşil Noktalar — same footprint as Ev/Kilit] */}
+              <div className="sp-console-inset flex flex-shrink-0 items-center gap-2 rounded-2xl px-2 py-1.5 sm:gap-2.5 sm:px-2.5">
                 <SahaPulseLogo
                   onClick={() => openLogoModal('presets')}
                   ariaLabel={advLocked ? 'Kilitli' : 'Görünüm Menüsü ve Temalar'}
                   title={advLocked ? 'Kilitli' : 'Görünüm Menüsü ve Temalar'}
                 />
 
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
-                  {/* Style Modes: Modern | Mat | Cam (with 3x2 = 6 green LED dots) */}
-                  <div className="flex min-w-0 items-center gap-1">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  {/* Row 1: Modern | Mat | Cam — full spacious pills */}
+                  <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
                       disabled={advLocked}
                       onClick={() => onSetDimension('modern')}
                       aria-pressed={!advLocked && isModern}
-                      className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-1.5 text-[10px] font-extrabold leading-none disabled:opacity-45 sm:px-2.5 sm:text-[11.5px] ${
+                      className={`glass-3d-btn flex h-[32px] w-full items-center justify-center whitespace-nowrap rounded-full px-2 text-[11.5px] font-extrabold leading-none disabled:opacity-45 sm:text-xs ${
                         !advLocked && isModern ? 'glass-3d-btn-active' : ''
                       }`}
                     >
@@ -676,7 +684,7 @@ export default function AppearanceSection({
                       disabled={advLocked}
                       onClick={() => onSetDimension('mat')}
                       aria-pressed={!advLocked && isMat}
-                      className={`glass-3d-btn flex h-[34px] items-center justify-center whitespace-nowrap rounded-full px-1.5 text-[10px] font-extrabold leading-none disabled:opacity-45 sm:px-2.5 sm:text-[11.5px] ${
+                      className={`glass-3d-btn flex h-[32px] w-full items-center justify-center whitespace-nowrap rounded-full px-2 text-[11.5px] font-extrabold leading-none disabled:opacity-45 sm:text-xs ${
                         !advLocked && isMat ? 'glass-3d-btn-active' : ''
                       }`}
                     >
@@ -692,60 +700,70 @@ export default function AppearanceSection({
                           ? `Cam seviye ${camLevel}/6 (sonraki seviye için dokun)`
                           : 'Cam modunu aç (Seviye 1)'
                       }
-                      className={`glass-3d-btn flex h-[34px] items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[10px] font-extrabold leading-none disabled:opacity-45 sm:gap-1.5 sm:px-2.5 sm:text-[11.5px] ${
+                      className={`glass-3d-btn flex h-[32px] w-full items-center justify-center whitespace-nowrap rounded-full px-2 text-[11.5px] font-extrabold leading-none disabled:opacity-45 sm:text-xs ${
                         !advLocked && isCam ? 'glass-3d-btn-active' : ''
                       }`}
                     >
-                      <span>Cam</span>
-                      <span
-                        className="grid flex-shrink-0 grid-cols-3 gap-[2px]"
-                        aria-hidden="true"
+                      Cam
+                    </button>
+                  </div>
+
+                  {/* Row 2: [🔒/🔓 Kilit] [🏡 Ev] + External 3x2 Green LED Grid (exact same size as Ev/Kilit) */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={onToggleMasterLock}
+                        aria-pressed={settings.masterLocked}
+                        aria-label={
+                          settings.masterLocked
+                            ? 'Kilitli — açmak için dokun'
+                            : 'Açık — kilitlemek için dokun'
+                        }
+                        title={settings.masterLocked ? 'Kilidi aç' : 'Kilitle'}
+                        className={`glass-3d-btn flex h-[32px] w-[42px] flex-shrink-0 items-center justify-center rounded-xl text-[16px] leading-none ${
+                          settings.masterLocked ? 'glass-3d-btn-active' : ''
+                        }`}
                       >
+                        <span aria-hidden="true">
+                          {settings.masterLocked ? '🔒' : '🔓'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onGoHome}
+                        className="glass-3d-btn flex h-[32px] w-[42px] flex-shrink-0 items-center justify-center rounded-xl text-[16px] leading-none"
+                        aria-label="Ana menü"
+                        title="Ana menü"
+                      >
+                        <span aria-hidden="true">🏡</span>
+                      </button>
+                    </div>
+
+                    {/* External 3x2 = 6 Green LED Dots Indicator matching Ev/Kilit footprint (42x32px) */}
+                    <div
+                      className="sp-inset-surface flex h-[32px] w-[42px] flex-shrink-0 items-center justify-center rounded-xl px-1"
+                      aria-label={`Cam parlaklık seviyesi ${isCam ? camLevel : 0} / 6`}
+                    >
+                      <div className="grid grid-cols-3 gap-[3px]">
                         {([1, 2, 3, 4, 5, 6] as CamLevel[]).map((lvl) => {
                           const lit = isCam && lvl <= camLevel;
                           return (
                             <span
                               key={lvl}
-                              className={`sp-cam-led sp-cam-led-adv flex-shrink-0 transition-all ${
+                              className={`sp-cam-led sp-cam-led-adv-box flex-shrink-0 transition-all ${
                                 lit ? 'sp-cam-led-active' : ''
                               }`}
                             />
                           );
                         })}
-                      </span>
-                    </button>
-                  </div>
-
-                  {/* Same-sized Lock Emoji Button + Home Emoji Button */}
-                  <div className="flex flex-shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={onToggleMasterLock}
-                      aria-pressed={settings.masterLocked}
-                      aria-label={settings.masterLocked ? 'Kilitli — açmak için dokun' : 'Açık — kilitlemek için dokun'}
-                      title={settings.masterLocked ? 'Kilidi aç' : 'Kilitle'}
-                      className={`glass-3d-btn flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none sm:h-[36px] sm:w-[36px] sm:text-[16px] ${
-                        settings.masterLocked ? 'glass-3d-btn-active' : ''
-                      }`}
-                    >
-                      <span aria-hidden="true">
-                        {settings.masterLocked ? '🔒' : '🔓'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onGoHome}
-                      className="glass-3d-btn flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-xl text-[15px] leading-none sm:h-[36px] sm:w-[36px] sm:text-[16px]"
-                      aria-label="Ana menü"
-                      title="Ana menü"
-                    >
-                      <span aria-hidden="true">🏡</span>
-                    </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* B) 6 ROLE-SPECIFIC VERTICAL TUBES (ZERO SMALL LOCK SWITCHES ABOVE TUBES) */}
+              {/* B) 6 ROLE-SPECIFIC VERTICAL TUBES (ZERO SMALL LOCK SWITCHES & NO NUMERIC READOUTS) */}
               <div className="sp-console-fon-stage flex min-h-0 flex-1 flex-col gap-2 rounded-2xl px-1.5 py-2 sm:px-3 sm:py-2.5">
                 <div className="grid min-h-0 flex-1 grid-cols-6 gap-[4px] sm:gap-2">
                   {ADVANCED_TUBES.map((tube) => (
@@ -763,10 +781,10 @@ export default function AppearanceSection({
                   ))}
                 </div>
 
-                {/* C) HORIZONTAL SCROLLABLE TARGET BUTTONS (left -> right) */}
+                {/* C) HORIZONTAL SCROLLABLE TARGET BUTTONS (left -> right, full fit for Aktif/Pasif Çerçeve) */}
                 <div
                   ref={targetStripRef}
-                  className="sp-no-scrollbar flex flex-shrink-0 items-center gap-1.5 overflow-x-auto px-0.5 py-1"
+                  className="sp-no-scrollbar flex flex-shrink-0 items-center gap-2 overflow-x-auto px-0.5 py-1"
                   style={{ touchAction: 'pan-x' }}
                   role="tablist"
                   aria-label="Renk hedefleri"
@@ -789,7 +807,7 @@ export default function AppearanceSection({
                             block: 'nearest',
                           });
                         }}
-                        className={`glass-3d-btn flex h-[32px] flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[11px] font-extrabold leading-none disabled:opacity-45 sm:h-[34px] sm:px-3.5 sm:text-[11.5px] ${
+                        className={`glass-3d-btn flex h-[34px] min-w-max flex-shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[11.5px] font-extrabold leading-none disabled:opacity-45 sm:h-[36px] sm:px-4 sm:text-xs ${
                           !advLocked && selected ? 'glass-3d-btn-active' : ''
                         }`}
                       >
@@ -807,105 +825,98 @@ export default function AppearanceSection({
             </>
           )}
 
-          {/* E) COMPACT BOTTOM 5-BUTTON BAR (42x36px) */}
-          <div className="flex flex-shrink-0 items-center justify-between gap-2 pt-0.5">
-            {/* Left Group: Back + Reset */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onBack}
-                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px]"
-                aria-label="Geri"
-                title="Geri"
+          {/* E) PROPORTIONAL & EVENLY SPACED 5-BUTTON BOTTOM CONTROL BAR */}
+          <div className="grid w-full flex-shrink-0 grid-cols-5 gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={onBack}
+              className="glass-3d-btn flex h-[38px] w-full items-center justify-center rounded-xl"
+              aria-label="Geri"
+              title="Geri"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-[17px] w-[17px] -translate-x-[1px]"
+                aria-hidden="true"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-[16px] w-[16px] -translate-x-[1px]"
-                  aria-hidden="true"
-                >
-                  <polygon points="16,5 6,12 16,19" fill="currentColor" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleResetClick()}
-                disabled={advLocked}
-                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] disabled:opacity-45"
-                aria-label="Varsayılana Sıfırla"
-                title="Varsayılana Sıfırla"
-              >
-                <RotateCcw size={16} strokeWidth={2.4} />
-              </button>
-            </div>
-
-            {/* Right Group: Fine Adjust - , + , Prominent 💾 Save Button (redirects into Logo modal -> Paletler) */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  if (fineAdjustDisabled) return;
+                <polygon points="16,5 6,12 16,19" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleResetClick()}
+              disabled={advLocked}
+              className="glass-3d-btn flex h-[38px] w-full items-center justify-center rounded-xl disabled:opacity-45"
+              aria-label="Varsayılana Sıfırla"
+              title="Varsayılana Sıfırla"
+            >
+              <RotateCcw size={17} strokeWidth={2.4} />
+            </button>
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                if (fineAdjustDisabled) return;
+                e.preventDefault();
+                startHold(-1 / 160);
+              }}
+              onPointerUp={stopHold}
+              onPointerLeave={stopHold}
+              onPointerCancel={stopHold}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  startHold(-1 / 160);
-                }}
-                onPointerUp={stopHold}
-                onPointerLeave={stopHold}
-                onPointerCancel={stopHold}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    stepActiveOrRing(-1 / 160);
-                  }
-                }}
-                disabled={fineAdjustDisabled}
-                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] select-none disabled:opacity-45"
-                style={{ touchAction: 'none' }}
-                aria-label="Hassas ayar azalt"
-                title="Hassas ayar (−)"
-              >
-                <Minus size={18} strokeWidth={2.8} />
-              </button>
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  if (fineAdjustDisabled) return;
+                  stepActiveOrRing(-1 / 160);
+                }
+              }}
+              disabled={fineAdjustDisabled}
+              className="glass-3d-btn flex h-[38px] w-full items-center justify-center rounded-xl select-none disabled:opacity-45"
+              style={{ touchAction: 'none' }}
+              aria-label="Hassas ayar azalt"
+              title="Hassas ayar (−)"
+            >
+              <Minus size={18} strokeWidth={2.8} />
+            </button>
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                if (fineAdjustDisabled) return;
+                e.preventDefault();
+                startHold(1 / 160);
+              }}
+              onPointerUp={stopHold}
+              onPointerLeave={stopHold}
+              onPointerCancel={stopHold}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  startHold(1 / 160);
-                }}
-                onPointerUp={stopHold}
-                onPointerLeave={stopHold}
-                onPointerCancel={stopHold}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    stepActiveOrRing(1 / 160);
-                  }
-                }}
-                disabled={fineAdjustDisabled}
-                className="glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] select-none disabled:opacity-45"
-                style={{ touchAction: 'none' }}
-                aria-label="Hassas ayar artır"
-                title="Hassas ayar (+)"
+                  stepActiveOrRing(1 / 160);
+                }
+              }}
+              disabled={fineAdjustDisabled}
+              className="glass-3d-btn flex h-[38px] w-full items-center justify-center rounded-xl select-none disabled:opacity-45"
+              style={{ touchAction: 'none' }}
+              aria-label="Hassas ayar artır"
+              title="Hassas ayar (+)"
+            >
+              <Plus size={18} strokeWidth={2.8} />
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveClick}
+              disabled={advLocked}
+              className={`glass-3d-btn flex h-[38px] w-full items-center justify-center rounded-xl disabled:opacity-45 ${
+                saveFlash ? 'sp-save-flash' : ''
+              }`}
+              aria-label="Temayı kaydet"
+              title="Kaydet"
+            >
+              <span
+                aria-hidden="true"
+                className="text-[20px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.38)]"
               >
-                <Plus size={18} strokeWidth={2.8} />
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveClick}
-                disabled={advLocked}
-                className={`glass-3d-btn flex h-[36px] w-[42px] flex-shrink-0 items-center justify-center rounded-[10px] disabled:opacity-45 ${
-                  saveFlash ? 'sp-save-flash' : ''
-                }`}
-                aria-label="Temayı kaydet"
-                title="Kaydet"
-              >
-                <span
-                  aria-hidden="true"
-                  className="text-[20px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.38)]"
-                >
-                  💾
-                </span>
-              </button>
-            </div>
+                💾
+              </span>
+            </button>
           </div>
         </div>
       </div>
@@ -940,6 +951,7 @@ export default function AppearanceSection({
         customThemes={customThemes}
         activeThemeId={settings.activeThemeId}
         activeScreenTheme={activeScreenTheme}
+        currentTrackTitle={currentTrackTitle}
         uploadedScreenThemes={uploadedScreenThemes}
         screenThemeUrls={screenThemeUrls}
         onSelectScreenTheme={onSelectScreenTheme}
@@ -951,7 +963,6 @@ export default function AppearanceSection({
         }}
         onApply={(theme) => {
           onApplyCustomTheme(theme);
-          setCustomModalOpen(false);
         }}
         onDelete={onDeleteCustomTheme}
       />

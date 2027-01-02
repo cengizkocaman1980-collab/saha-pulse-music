@@ -75,6 +75,7 @@ interface Props {
   onResetAdvancedStudio: () => void;
   customThemes: CustomTheme[];
   activeScreenTheme: ScreenThemeSelection;
+  currentTrackTitle?: string | null;
   uploadedScreenThemes: UploadedScreenThemeMeta[];
   screenThemeUrls: Record<string, string>;
   onSelectScreenTheme: (sel: ScreenThemeSelection) => void;
@@ -163,6 +164,7 @@ export default function SettingsModal({
   onResetAdvancedStudio,
   customThemes,
   activeScreenTheme,
+  currentTrackTitle = null,
   uploadedScreenThemes,
   screenThemeUrls,
   onSelectScreenTheme,
@@ -251,11 +253,11 @@ export default function SettingsModal({
     }, 300);
   };
 
-  // Appearance console takes over the entire screen with NO double header / NO double logo
+  // Appearance console takes over the entire screen edge-to-edge with NO outer gaps
   if (view === 'appearance') {
     return (
       <div
-        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-black/80"
+        className="fixed inset-0 z-50 m-0 flex h-dvh w-screen flex-col overflow-hidden p-0"
         role="dialog"
         aria-modal="true"
         aria-label="Görünüm"
@@ -269,6 +271,7 @@ export default function SettingsModal({
           onResetAdvancedStudio={onResetAdvancedStudio}
           customThemes={customThemes}
           activeScreenTheme={activeScreenTheme}
+          currentTrackTitle={currentTrackTitle}
           uploadedScreenThemes={uploadedScreenThemes}
           screenThemeUrls={screenThemeUrls}
           onSelectScreenTheme={onSelectScreenTheme}
@@ -395,16 +398,15 @@ export default function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/62 p-2.5 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 m-0 flex h-dvh w-screen flex-col overflow-hidden p-0"
       role="dialog"
       aria-modal="true"
       aria-label={titleMap[view]}
-      onClick={onClose}
     >
-      {/* Floating Rounded 3D Panel */}
+      {/* Full edge-to-edge phone screen panel (zero outer padding or border-radius) */}
       <div
-        className="sp-main-panel relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-[26px]"
-        onClick={(e) => e.stopPropagation()}
+        className="sp-main-panel relative flex h-full w-full flex-col overflow-hidden rounded-none border-0"
+        style={{ border: 'none' }}
       >
         <ModalHeader
           title={titleMap[view]}
@@ -414,7 +416,6 @@ export default function SettingsModal({
           onCloseHelp={() => setHelpOpen(false)}
           helpTitle={activeHelp.title}
           helpText={activeHelp.text}
-          roundedTop
           onGoHome={onGoHome}
           onOpenSettings={() => {
             if (view !== 'menu') setView('menu');

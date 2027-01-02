@@ -2,7 +2,6 @@ import { memo, useCallback, useRef } from 'react';
 import {
   COLOR_STEPS,
   buildRoleTubeGradient,
-  getAdvancedTubeDisplayValue,
   resolveAdvancedTargetHex,
 } from '../../lib/advancedStudio';
 import type { AdvancedChannelState, AdvancedTubeRole } from '../../lib/advancedStudio';
@@ -55,7 +54,6 @@ function AdvancedRoleTubeInner({
   const previewHex = resolveAdvancedTargetHex(channelState);
   const previewLum = relativeLuminance(hexToRgb(previewHex));
   const thumbTextColor = previewLum > 0.45 ? '#071019' : '#f8fafc';
-  const displayValue = getAdvancedTubeDisplayValue(role, value);
 
   const updateFromClientY = useCallback(
     (clientY: number) => {
@@ -122,17 +120,6 @@ function AdvancedRoleTubeInner({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col items-center gap-1 select-none">
-      {/* Live value readout pill above tube */}
-      <span
-        className="w-full flex-shrink-0 truncate text-center text-[8.5px] font-extrabold leading-none tabular-nums sm:text-[9.5px]"
-        style={{
-          color: activeHighlight ? 'var(--sp-active)' : 'var(--sp-text-muted)',
-          opacity: locked ? 0.5 : 0.95,
-        }}
-      >
-        {displayValue}
-      </span>
-
       {/* Tall 3D glass vertical role-specific tube */}
       <div
         ref={trackRef}

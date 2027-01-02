@@ -29,15 +29,15 @@ export default function ModalHeader({
   return (
     <div className="flex-shrink-0">
       <header
-        className={`glass-3d-topbar flex min-h-[62px] items-center justify-between gap-1.5 px-2.5 py-2 ${
-          roundedTop ? 'rounded-t-3xl' : ''
+        className={`glass-3d-topbar flex min-h-[58px] items-center justify-between gap-1 px-2 py-2 ${
+          roundedTop ? 'rounded-t-3xl' : 'rounded-none'
         }`}
       >
         {/* Left: Filled triangle arrow 3D back button (never double) */}
         <button
           type="button"
           onClick={onBack}
-          className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+          className="glass-3d-btn flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
           style={{ color: 'var(--sp-passive-contrast)' }}
           aria-label="Geri"
           title="Geri"
@@ -51,9 +51,9 @@ export default function ModalHeader({
           </svg>
         </button>
 
-        {/* Center: Title */}
+        {/* Center: Full unclipped Title */}
         <h2
-          className="min-w-0 flex-1 truncate px-0.5 text-center text-[14px] font-extrabold leading-tight sm:text-[16px]"
+          className="min-w-0 flex-1 px-1 text-center text-[13.5px] font-extrabold leading-tight whitespace-nowrap sm:text-[16px]"
           style={{ color: 'var(--sp-frame-text)' }}
         >
           {title}

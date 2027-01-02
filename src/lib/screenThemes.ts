@@ -1,5 +1,6 @@
 // Isolated storage keys (strictly `sp_music_` prefix)
 export const SCREEN_THEME_ACTIVE_KEY = 'sp_music_active_screen_theme';
+export const TRACK_SCREEN_THEMES_KEY = 'sp_music_track_screen_themes';
 export const SCREEN_THEME_UPLOADS_KEY = 'sp_music_uploaded_themes';
 export const SCREEN_THEME_DB_NAME = 'sp_music_themes_db';
 const STORE_NAME = 'media';
@@ -10,26 +11,14 @@ export type ScreenThemeSelection =
   | { kind: 'preset'; id: BuiltInScreenThemeId }
   | { kind: 'custom'; id: string };
 
-export type BuiltInScreenThemeId =
-  | 'neon-wave'
-  | 'golden-vinyl'
-  | 'ice-glass'
-  | 'night-studio'
-  | 'burgundy-velvet';
+export type BuiltInScreenThemeId = 'ice-glass';
 
-export type BuiltInScreenThemeDef =
-  | {
-      id: 'tube';
-      kind: 'tube';
-      name: string;
-      subtitle: string;
-    }
-  | {
-      id: BuiltInScreenThemeId;
-      kind: 'preset';
-      name: string;
-      subtitle: string;
-    };
+export type BuiltInScreenThemeDef = {
+  id: BuiltInScreenThemeId;
+  kind: 'preset';
+  name: string;
+  subtitle: string;
+};
 
 export interface UploadedScreenThemeMeta {
   id: string;
@@ -42,65 +31,33 @@ export interface UploadedScreenThemeMeta {
 
 export const BUILT_IN_SCREEN_THEMES: BuiltInScreenThemeDef[] = [
   {
-    id: 'tube',
-    kind: 'tube',
-    name: 'Tüp Rengi (Sade)',
-    subtitle: 'Seçili tüp rengi',
-  },
-  {
-    id: 'neon-wave',
-    kind: 'preset',
-    name: 'Neon Dalga',
-    subtitle: 'Canlı ışık akışı',
-  },
-  {
-    id: 'golden-vinyl',
-    kind: 'preset',
-    name: 'Altın Vinil',
-    subtitle: 'Sıcak plak ışıltısı',
-  },
-  {
     id: 'ice-glass',
     kind: 'preset',
     name: 'Buz Cam Işığı',
-    subtitle: 'Soğuk kristal parıltı',
-  },
-  {
-    id: 'night-studio',
-    kind: 'preset',
-    name: 'Gece Stüdyo',
-    subtitle: 'Koyu stüdyo sahnesi',
-  },
-  {
-    id: 'burgundy-velvet',
-    kind: 'preset',
-    name: 'Bordo Kadife',
-    subtitle: 'Derin sıcak atmosfer',
+    subtitle: 'Mavi cam ve ışık parıltısı',
   },
 ];
 
 const DEFAULT_SELECTION: ScreenThemeSelection = { kind: 'tube', id: 'tube' };
-const VALID_PRESETS = new Set<string>([
-  'neon-wave',
-  'golden-vinyl',
-  'ice-glass',
-  'night-studio',
-  'burgundy-velvet',
-]);
+const VALID_PRESETS = new Set<string>(['ice-glass']);
+
+function normalizeSelection(raw: unknown): ScreenThemeSelection {
+  if (!raw || typeof raw !== 'object') return DEFAULT_SELECTION;
+  const parsed = raw as Partial<ScreenThemeSelection>;
+  if (parsed.kind === 'preset' && typeof parsed.id === 'string' && VALID_PRESETS.has(parsed.id)) {
+    return { kind: 'preset', id: parsed.id as BuiltInScreenThemeId };
+  }
+  if (parsed.kind === 'custom' && typeof parsed.id === 'string' && parsed.id.trim()) {
+    return { kind: 'custom', id: parsed.id };
+  }
+  return DEFAULT_SELECTION;
+}
 
 export function loadActiveScreenTheme(): ScreenThemeSelection {
   try {
     const raw = localStorage.getItem(SCREEN_THEME_ACTIVE_KEY);
     if (!raw) return DEFAULT_SELECTION;
-    const parsed = JSON.parse(raw) as Partial<ScreenThemeSelection>;
-    if (parsed.kind === 'tube') return DEFAULT_SELECTION;
-    if (parsed.kind === 'preset' && typeof parsed.id === 'string' && VALID_PRESETS.has(parsed.id)) {
-      return { kind: 'preset', id: parsed.id as BuiltInScreenThemeId };
-    }
-    if (parsed.kind === 'custom' && typeof parsed.id === 'string' && parsed.id.trim()) {
-      return { kind: 'custom', id: parsed.id };
-    }
-    return DEFAULT_SELECTION;
+    return normalizeSelection(JSON.parse(raw));
   } catch {
     return DEFAULT_SELECTION;
   }
@@ -109,6 +66,33 @@ export function loadActiveScreenTheme(): ScreenThemeSelection {
 export function saveActiveScreenTheme(sel: ScreenThemeSelection): void {
   try {
     localStorage.setItem(SCREEN_THEME_ACTIVE_KEY, JSON.stringify(sel));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadTrackScreenThemes(): Record<string, ScreenThemeSelection> {
+  try {
+    const raw = localStorage.getItem(TRACK_SCREEN_THEMES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const result: Record<string, ScreenThemeSelection> = {};
+    for (const [trackId, val] of Object.entries(parsed)) {
+      const sel = normalizeSelection(val);
+      if (sel.kind !== 'tube') {
+        result[trackId] = sel;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function saveTrackScreenThemes(map: Record<string, ScreenThemeSelection>): void {
+  try {
+    localStorage.setItem(TRACK_SCREEN_THEMES_KEY, JSON.stringify(map));
   } catch {
     // ignore storage errors
   }

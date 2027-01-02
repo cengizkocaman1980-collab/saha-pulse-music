@@ -69,10 +69,10 @@ import {
   deleteThemeBlob,
   downloadThemeFromUrl,
   getThemeBlob,
-  loadActiveScreenTheme,
+  loadTrackScreenThemes,
   loadUploadedThemeMetas,
-  saveActiveScreenTheme,
   saveMediaThemeBlob,
+  saveTrackScreenThemes,
   saveUploadedThemeMetas,
 } from './lib/screenThemes';
 import type {
@@ -124,9 +124,9 @@ export default function App() {
     loadAdvancedStudioState
   );
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>(loadCustomThemes);
-  const [activeScreenTheme, setActiveScreenTheme] = useState<ScreenThemeSelection>(
-    loadActiveScreenTheme
-  );
+  const [trackScreenThemes, setTrackScreenThemes] = useState<
+    Record<string, ScreenThemeSelection>
+  >(loadTrackScreenThemes);
   const [uploadedScreenThemes, setUploadedScreenThemes] = useState<UploadedScreenThemeMeta[]>(
     loadUploadedThemeMetas
   );
@@ -220,10 +220,10 @@ export default function App() {
     }
   }, [floatingBarEnabled]);
 
-  // Persist active Müzik Player Ekranı theme selection
+  // Persist per-track visual/media assignments
   useEffect(() => {
-    saveActiveScreenTheme(activeScreenTheme);
-  }, [activeScreenTheme]);
+    saveTrackScreenThemes(trackScreenThemes);
+  }, [trackScreenThemes]);
 
   // Hydrate object URLs for uploaded/downloaded screen theme media stored in IndexedDB
   const screenThemeUrlsRef = useRef<Record<string, string>>({});
@@ -250,9 +250,28 @@ export default function App() {
     };
   }, [uploadedScreenThemes]);
 
-  const handleSelectScreenTheme = useCallback((sel: ScreenThemeSelection) => {
-    setActiveScreenTheme(sel);
+  const activeTrackIdRef = useRef<string | null>(null);
+
+  const assignScreenThemeToCurrentTrack = useCallback((sel: ScreenThemeSelection) => {
+    const tid = activeTrackIdRef.current;
+    if (!tid) return;
+    setTrackScreenThemes((prev) => {
+      const next = { ...prev };
+      if (sel.kind === 'tube') {
+        delete next[tid];
+      } else {
+        next[tid] = sel;
+      }
+      return next;
+    });
   }, []);
+
+  const handleSelectScreenTheme = useCallback(
+    (sel: ScreenThemeSelection) => {
+      assignScreenThemeToCurrentTrack(sel);
+    },
+    [assignScreenThemeToCurrentTrack]
+  );
 
   const importJsonPalette = useCallback(
     (raw: unknown, fallbackName: string) => {
@@ -320,9 +339,9 @@ export default function App() {
         saveUploadedThemeMetas(next);
         return next;
       });
-      setActiveScreenTheme({ kind: 'custom', id: meta.id });
+      assignScreenThemeToCurrentTrack({ kind: 'custom', id: meta.id });
     },
-    [importJsonPalette]
+    [importJsonPalette, assignScreenThemeToCurrentTrack]
   );
 
   const handleDownloadScreenThemeUrl = useCallback(
@@ -339,9 +358,9 @@ export default function App() {
         saveUploadedThemeMetas(next);
         return next;
       });
-      setActiveScreenTheme({ kind: 'custom', id: result.meta.id });
+      assignScreenThemeToCurrentTrack({ kind: 'custom', id: result.meta.id });
     },
-    [importJsonPalette]
+    [importJsonPalette, assignScreenThemeToCurrentTrack]
   );
 
   const handleDeleteScreenTheme = useCallback(async (id: string) => {
@@ -358,9 +377,15 @@ export default function App() {
       delete copy[id];
       return copy;
     });
-    setActiveScreenTheme((prev) =>
-      prev.kind === 'custom' && prev.id === id ? { kind: 'tube', id: 'tube' } : prev
-    );
+    setTrackScreenThemes((prev) => {
+      const next = { ...prev };
+      for (const [tid, sel] of Object.entries(next)) {
+        if (sel.kind === 'custom' && sel.id === id) {
+          delete next[tid];
+        }
+      }
+      return next;
+    });
   }, []);
 
   const showThemeToast = useCallback((text: string, locked = false) => {
@@ -879,6 +904,13 @@ export default function App() {
     [tracks, player.trackId]
   );
 
+  activeTrackIdRef.current = currentTrack?.id ?? null;
+
+  const activeScreenTheme: ScreenThemeSelection = useMemo(() => {
+    if (!currentTrack) return { kind: 'tube', id: 'tube' };
+    return trackScreenThemes[currentTrack.id] ?? { kind: 'tube', id: 'tube' };
+  }, [currentTrack, trackScreenThemes]);
+
   const toggleFavorite = async (track: Track) => {
     const updated = { ...track, favorite: !track.favorite };
     await db.putTrack(updated);
@@ -957,8 +989,8 @@ export default function App() {
     : null;
 
   return (
-    /* Visible outer frame shell driven live by --sp-frame (wraps header + rounded inner main panel) */
-    <div className="sp-outer-frame flex h-dvh flex-col overflow-hidden antialiased">
+    /* Edge-to-edge full phone screen shell (100vw x 100dvh, zero outer margin/padding/radius) */
+    <div className="sp-outer-frame m-0 flex h-dvh w-screen flex-col overflow-hidden p-0 antialiased">
       <input
         ref={fileInputRef}
         type="file"
@@ -1087,9 +1119,12 @@ export default function App() {
             </div>
           </header>
 
-          {/* Rounded Inner Main Content Panel wrapped by --sp-frame (left/right/top) and filled by --sp-bg */}
-          <div className="flex min-h-0 flex-1 flex-col px-1.5 pt-1.5 sm:px-2 sm:pt-2">
-            <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]">
+          {/* Edge-to-edge Main Content Panel */}
+          <div className="flex min-h-0 flex-1 flex-col p-0">
+            <div
+              className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0"
+              style={{ border: 'none' }}
+            >
               {uploadError && (
                 <p className="glass-3d-card mx-3 mt-2.5 rounded-xl px-3 py-2 text-xs text-rose-300">
                   {uploadError}
@@ -1263,7 +1298,6 @@ export default function App() {
                 ? { type: 'endOfTrack' }
                 : { type: 'minutes', minutes: value };
           player.setSleepTimer(mode);
-          if (value !== 'off') setSleepOpen(false);
         }}
         remainingSeconds={player.sleepRemaining}
         endOfTrack={player.sleepEndOfTrack}
@@ -1281,6 +1315,7 @@ export default function App() {
         onResetAdvancedStudio={handleResetAdvancedStudio}
         customThemes={customThemes}
         activeScreenTheme={activeScreenTheme}
+        currentTrackTitle={currentTrack?.title ?? null}
         uploadedScreenThemes={uploadedScreenThemes}
         screenThemeUrls={screenThemeUrls}
         onSelectScreenTheme={handleSelectScreenTheme}
