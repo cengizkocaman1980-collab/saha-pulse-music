@@ -20,14 +20,24 @@ function autoVersionPlugin(version: string): Plugin {
       outDir = path.resolve(config.root, config.build.outDir);
     },
     configureServer(server) {
+      server.middlewares.use((_req, res, next) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        next();
+      });
       server.middlewares.use('/version.json', (_req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
         res.end(JSON.stringify({ version }));
       });
       server.middlewares.use('/sw.js', (_req, res) => {
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
         res.end(`
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (event) => {
@@ -35,16 +45,34 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
       .then(() => self.registration.unregister())
-      .then(() => self.clients.matchAll({ type: 'window' }))
-      .then((clients) => {
-        clients.forEach((client) => {
-          client.navigate(client.url);
-        });
-      })
+      .then(() => self.clients.claim())
   );
 });
 `);
       });
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        let out = html.replace(
+          /(<link\b[^>]*\bhref=")([^"?#]+\.(?:css|webmanifest|svg|png|ico))(")/gi,
+          (_m, pre: string, url: string, post: string) =>
+            url.startsWith('http') || url.startsWith('//')
+              ? `${pre}${url}${post}`
+              : `${pre}${url}?v=${version}${post}`
+        );
+        // Append ?v=<version> to built JS bundle scripts as well
+        if (ctx.bundle) {
+          out = out.replace(
+            /(<script\b[^>]*\bsrc=")([^"?#]+\.js)(")/gi,
+            (_m, pre: string, url: string, post: string) =>
+              url.startsWith('http') || url.startsWith('//')
+                ? `${pre}${url}${post}`
+                : `${pre}${url}?v=${version}${post}`
+          );
+        }
+        return out;
+      },
     },
     generateBundle() {
       this.emitFile({

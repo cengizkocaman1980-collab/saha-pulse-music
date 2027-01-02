@@ -92,10 +92,10 @@ function FullscreenExitIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-[17px] w-[17px]"
+      className="block h-[22px] w-[22px]"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.4"
+      strokeWidth="2.3"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -781,6 +781,20 @@ export default function PlayerBar(props: PlayerBarProps) {
               }}
               onPointerMove={revealFsControls}
             >
+              {/* Plain transparent 4-corner Exit Fullscreen icon pinned at top-left (10px, 10px, z-20) */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  exitFullscreen();
+                }}
+                aria-label="Tam ekrandan çık"
+                title="Tam ekrandan çık"
+                className="absolute top-[10px] left-[10px] z-20 m-0 flex cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-white/95 shadow-none outline-none transition-transform active:scale-90"
+              >
+                <FullscreenExitIcon />
+              </button>
+
               {/* Fullscreen Background & Stage */}
               {stageMode === 'cover' ? (
                 <div className="relative h-full w-full">
@@ -847,76 +861,44 @@ export default function PlayerBar(props: PlayerBarProps) {
                   </div>
                 </div>
 
-                {/* Theme-Matched Transport + Kapak/Sözler + Exit Fullscreen */}
-                <div className="mx-auto flex w-full max-w-md items-center justify-between gap-2">
-                  {/* Kapak / Sözler Switch */}
-                  <div className="flex flex-shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStageMode(stageMode === 'cover' ? 'lyrics' : 'cover');
-                        revealFsControls();
-                      }}
-                      className={`glass-3d-btn flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold whitespace-nowrap ${
-                        stageMode === 'lyrics' ? 'glass-3d-btn-active' : ''
-                      }`}
-                      aria-label={stageMode === 'cover' ? 'Sözleri göster' : 'Kapağı göster'}
-                    >
-                      <Disc3 size={14} />
-                      <span>{stageMode === 'cover' ? 'Sözler' : 'Kapak'}</span>
-                    </button>
-                  </div>
-
-                  {/* Playback Transport */}
-                  <div className="flex flex-shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onPrev();
-                        revealFsControls();
-                      }}
-                      aria-label="Önceki"
-                      className="glass-3d-btn flex h-11 w-11 items-center justify-center rounded-full"
-                    >
-                      <SkipBack size={20} className="fill-current" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onTogglePlay();
-                        revealFsControls();
-                      }}
-                      aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
-                      className="glass-3d-btn glass-3d-btn-active flex h-14 w-14 items-center justify-center rounded-full"
-                    >
-                      {isPlaying ? (
-                        <Pause size={25} className="fill-current" />
-                      ) : (
-                        <Play size={25} className="fill-current translate-x-[1.5px]" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onNext();
-                        revealFsControls();
-                      }}
-                      aria-label="Sonraki"
-                      className="glass-3d-btn flex h-11 w-11 items-center justify-center rounded-full"
-                    >
-                      <SkipForward size={20} className="fill-current" />
-                    </button>
-                  </div>
-
-                  {/* Exit Fullscreen */}
+                {/* Centered Playback Transport ONLY (Önceki, Oynat/Duraklat, Sonraki) */}
+                <div className="flex w-full items-center justify-center gap-[20px]">
                   <button
                     type="button"
-                    onClick={exitFullscreen}
-                    aria-label="Tam ekrandan çık"
-                    title="Tam ekrandan çık"
-                    className="glass-3d-btn flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+                    onClick={() => {
+                      onPrev();
+                      revealFsControls();
+                    }}
+                    aria-label="Önceki"
+                    className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full"
                   >
-                    <FullscreenExitIcon />
+                    <SkipBack size={20} className="fill-current" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTogglePlay();
+                      revealFsControls();
+                    }}
+                    aria-label={isPlaying ? 'Duraklat' : 'Oynat'}
+                    className="glass-3d-btn glass-3d-btn-active flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full"
+                  >
+                    {isPlaying ? (
+                      <Pause size={25} className="fill-current" />
+                    ) : (
+                      <Play size={25} className="fill-current translate-x-[1.5px]" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNext();
+                      revealFsControls();
+                    }}
+                    aria-label="Sonraki"
+                    className="glass-3d-btn flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full"
+                  >
+                    <SkipForward size={20} className="fill-current" />
                   </button>
                 </div>
               </div>

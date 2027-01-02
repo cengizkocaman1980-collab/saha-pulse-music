@@ -82,7 +82,7 @@ export function useAutoUpdate(): AutoUpdateState {
   }, []);
 
   const fetchRemoteVersion = useCallback(async (): Promise<string | null> => {
-    const response = await fetch(`/version.json?t=${Date.now()}`, {
+    const response = await fetch(`./version.json?v=${Date.now()}`, {
       cache: 'no-store',
     });
     if (!response.ok) return null;
