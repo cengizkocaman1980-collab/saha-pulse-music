@@ -32,6 +32,7 @@ import type { SleepTimerMode } from './lib/usePlayer';
 import {
   applyTypographyToDocument,
   createDefaultTheme,
+  getCustomThemeStudioMode,
   getNextCyclableTheme,
   loadCustomThemes,
   loadThemeSettings,
@@ -305,6 +306,11 @@ export default function App() {
               : rawDim === '3d'
                 ? 'cam'
                 : undefined,
+        studioMode,
+        advancedTargets:
+          studioMode === 'advanced' && obj.advancedTargets && typeof obj.advancedTargets === 'object'
+            ? obj.advancedTargets
+            : undefined,
         createdAt: Date.now(),
       };
       setCustomThemes((prev) => {
@@ -321,7 +327,7 @@ export default function App() {
         dimension: newItem.dimension ?? prev.dimension,
       }));
     },
-    [themeSettings.channels, themeSettings.menuBg]
+    [themeSettings.channels, themeSettings.menuBg, studioMode]
   );
 
   const handleImportScreenThemeFile = useCallback(
@@ -606,40 +612,54 @@ export default function App() {
 
   const applyCustomTheme = useCallback(
     (item: CustomTheme) => {
-      const targetMode: StudioMode = item.studioMode ?? (item.advancedTargets ? 'advanced' : 'classic');
-      setStudioMode(targetMode);
-      saveStudioMode(targetMode);
-      if (item.advancedTargets) {
-        const nextAdv: AdvancedStudioState = {
-          targets: {
-            aktif: { ...item.advancedTargets.aktif },
-            pasif: { ...item.advancedTargets.pasif },
-            cerceve: { ...item.advancedTargets.cerceve },
-            fon: { ...item.advancedTargets.fon },
-            logoF: { ...item.advancedTargets.logoF },
-            logoR: { ...item.advancedTargets.logoR },
-            aktifCerceve: { ...item.advancedTargets.aktifCerceve },
-            pasifCerceve: { ...item.advancedTargets.pasifCerceve },
-          },
-        };
-        setAdvancedStudio(nextAdv);
-        saveAdvancedStudioState(nextAdv);
+      const itemMode = getCustomThemeStudioMode(item);
+      // Never accidentally jump across studios — only apply matching studio mode values
+      if (itemMode !== studioMode) return;
+
+      if (studioMode === 'advanced') {
+        if (item.advancedTargets) {
+          const nextAdv: AdvancedStudioState = {
+            targets: {
+              aktif: { ...item.advancedTargets.aktif },
+              pasif: { ...item.advancedTargets.pasif },
+              cerceve: { ...item.advancedTargets.cerceve },
+              fon: { ...item.advancedTargets.fon },
+              logoF: { ...item.advancedTargets.logoF },
+              logoR: { ...item.advancedTargets.logoR },
+              aktifCerceve: { ...item.advancedTargets.aktifCerceve },
+              pasifCerceve: { ...item.advancedTargets.pasifCerceve },
+            },
+          };
+          setAdvancedStudio(nextAdv);
+          saveAdvancedStudioState(nextAdv);
+        }
+        setThemeSettings((prev) => {
+          const next: ThemeSettings = {
+            ...prev,
+            activeThemeId: `custom:${item.id}`,
+            activeThemeName: item.name,
+            dimension: item.dimension ?? prev.dimension,
+          };
+          saveThemeSettings(next);
+          return next;
+        });
+      } else {
+        setThemeSettings((prev) => {
+          const next: ThemeSettings = {
+            ...prev,
+            activeThemeId: `custom:${item.id}`,
+            activeThemeName: item.name,
+            channels: { ...item.channels },
+            menuBg: item.menuBg,
+            dimension: item.dimension ?? prev.dimension,
+          };
+          saveThemeSettings(next);
+          return next;
+        });
       }
-      setThemeSettings((prev) => {
-        const next: ThemeSettings = {
-          ...prev,
-          activeThemeId: `custom:${item.id}`,
-          activeThemeName: item.name,
-          channels: { ...item.channels },
-          menuBg: item.menuBg,
-          dimension: item.dimension ?? prev.dimension,
-        };
-        saveThemeSettings(next);
-        return next;
-      });
       showThemeToast(`Tema: ${item.name}`, false);
     },
-    [showThemeToast]
+    [studioMode, showThemeToast]
   );
 
   const deleteCustomTheme = useCallback((id: string) => {
@@ -657,21 +677,21 @@ export default function App() {
 
   // Main-screen top-left logo click:
   //  - If locked (🔒): show brief passive toast "Kilitli" (do NOT switch theme)
-  //  - If unlocked (🔓): silently cycle user-saved custom themes
+  //  - If unlocked (🔓): silently cycle ONLY user-saved palettes for the active studioMode
   const cycleThemeFromLogo = useCallback(() => {
     if (themeSettings.masterLocked) {
       showThemeToast('Kilitli', true);
       return;
     }
-    const next = getNextCyclableTheme(themeSettings.activeThemeId, customThemes);
+    const studioFiltered = customThemes.filter(
+      (t) => getCustomThemeStudioMode(t) === studioMode
+    );
+    const next = getNextCyclableTheme(themeSettings.activeThemeId, studioFiltered);
     if (!next) {
       showThemeToast('Kayıtlı tema yok', false);
       return;
     }
-    const nextMode: StudioMode = next.studioMode ?? (next.advancedTargets ? 'advanced' : 'classic');
-    setStudioMode(nextMode);
-    saveStudioMode(nextMode);
-    if (next.advancedTargets) {
+    if (studioMode === 'advanced' && next.advancedTargets) {
       const nextAdv: AdvancedStudioState = {
         targets: {
           aktif: { ...next.advancedTargets.aktif },
@@ -686,19 +706,29 @@ export default function App() {
       };
       setAdvancedStudio(nextAdv);
       saveAdvancedStudioState(nextAdv);
+      setThemeSettings((prev) => {
+        if (prev.masterLocked) return prev;
+        return {
+          ...prev,
+          activeThemeId: next.id,
+          activeThemeName: next.label,
+          dimension: next.dimension ?? prev.dimension,
+        };
+      });
+    } else {
+      setThemeSettings((prev) => {
+        if (prev.masterLocked) return prev;
+        return {
+          ...prev,
+          activeThemeId: next.id,
+          activeThemeName: next.label,
+          channels: { ...next.channels },
+          menuBg: next.menuBg,
+          dimension: next.dimension ?? prev.dimension,
+        };
+      });
     }
-    setThemeSettings((prev) => {
-      if (prev.masterLocked) return prev;
-      return {
-        ...prev,
-        activeThemeId: next.id,
-        activeThemeName: next.label,
-        channels: { ...next.channels },
-        menuBg: next.menuBg,
-        dimension: next.dimension ?? prev.dimension,
-      };
-    });
-  }, [themeSettings.masterLocked, themeSettings.activeThemeId, customThemes, showThemeToast]);
+  }, [themeSettings.masterLocked, themeSettings.activeThemeId, customThemes, studioMode, showThemeToast]);
 
   const refreshArtwork = useCallback((ids: string[]) => {
     ids.forEach((id) => {
@@ -989,8 +1019,8 @@ export default function App() {
     : null;
 
   return (
-    /* Edge-to-edge full phone screen shell (100vw x 100dvh, zero outer margin/padding/radius) */
-    <div className="sp-outer-frame m-0 flex h-dvh w-screen flex-col overflow-hidden p-0 antialiased">
+    /* Vertical full-height (100dvh) with sleek rounded outer frame horizontally */
+    <div className="sp-outer-frame flex h-dvh w-full flex-col overflow-hidden antialiased">
       <input
         ref={fileInputRef}
         type="file"
@@ -1119,12 +1149,9 @@ export default function App() {
             </div>
           </header>
 
-          {/* Edge-to-edge Main Content Panel */}
-          <div className="flex min-h-0 flex-1 flex-col p-0">
-            <div
-              className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0"
-              style={{ border: 'none' }}
-            >
+          {/* Sleek Rounded Main Content Panel inside Outer Frame */}
+          <div className="flex min-h-0 flex-1 flex-col px-2 pt-1 pb-0">
+            <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]">
               {uploadError && (
                 <p className="glass-3d-card mx-3 mt-2.5 rounded-xl px-3 py-2 text-xs text-rose-300">
                   {uploadError}
@@ -1454,19 +1481,25 @@ export default function App() {
               </p>
             ) : (
               <div className="flex flex-col gap-2">
-                {playlists.map((pl) => (
-                  <button
-                    key={pl.id}
-                    onClick={() => {
-                      void addTrackToPlaylist(pl.id, addToPlaylistTrack.id);
-                      setAddToPlaylistTrack(null);
-                    }}
-                    className="glass-3d-btn rounded-xl px-4 py-3 text-left text-sm font-semibold"
-                  >
-                    {pl.name}
-                    <span className="opacity-75"> • {pl.trackIds.length} şarkı</span>
-                  </button>
-                ))}
+                {playlists.map((pl) => {
+                  const alreadyAdded = pl.trackIds.includes(addToPlaylistTrack.id);
+                  return (
+                    <button
+                      key={pl.id}
+                      onClick={() => {
+                        void addTrackToPlaylist(pl.id, addToPlaylistTrack.id);
+                      }}
+                      className={`glass-3d-btn rounded-xl px-4 py-3 text-left text-sm font-semibold ${
+                        alreadyAdded ? 'glass-3d-btn-active' : ''
+                      }`}
+                    >
+                      {pl.name}
+                      <span className="opacity-75">
+                        {' '}• {pl.trackIds.length} şarkı{alreadyAdded ? ' • Eklendi' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

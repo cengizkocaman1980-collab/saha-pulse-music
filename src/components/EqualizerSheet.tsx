@@ -1083,11 +1083,10 @@ export default function EqualizerSheet({
         </div>
       </header>
 
-      {/* Main Fullscreen Body — STRICT full lock when OFF */}
-      <div className="flex min-h-0 flex-1 flex-col p-0">
+      {/* Sleek Rounded Main Body — STRICT full lock when OFF */}
+      <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-1">
         <div
-          className={`sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 p-2 sm:p-2.5 ${lockWrapClass}`}
-          style={{ border: 'none' }}
+          className={`sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] p-2 sm:p-2.5 ${lockWrapClass}`}
           aria-disabled={isLocked}
         >
           {eqTheme === 'studio' && renderStudioTheme()}

@@ -472,6 +472,12 @@ export function saveThemeSettings(settings: ThemeSettings): void {
   }
 }
 
+export function getCustomThemeStudioMode(theme: Pick<CustomTheme, 'studioMode' | 'advancedTargets'>): 'classic' | 'advanced' {
+  if (theme.studioMode === 'advanced') return 'advanced';
+  if (theme.studioMode === 'classic') return 'classic';
+  return theme.advancedTargets ? 'advanced' : 'classic';
+}
+
 export function loadCustomThemes(): CustomTheme[] {
   try {
     const raw = localStorage.getItem(CUSTOM_THEMES_STORAGE_KEY);
@@ -496,6 +502,18 @@ export function loadCustomThemes(): CustomTheme[] {
             channels[def.key] = quantizePosition(val);
           }
         }
+        const advancedTargets =
+          item.advancedTargets && typeof item.advancedTargets === 'object'
+            ? item.advancedTargets
+            : undefined;
+        const studioMode: 'classic' | 'advanced' =
+          item.studioMode === 'advanced'
+            ? 'advanced'
+            : item.studioMode === 'classic'
+              ? 'classic'
+              : advancedTargets
+                ? 'advanced'
+                : 'classic';
         return {
           id: item.id,
           name: item.name.trim(),
@@ -506,14 +524,8 @@ export function loadCustomThemes(): CustomTheme[] {
               : defaults.menuBg,
           dimension:
             item.dimension != null ? normalizeDimension(item.dimension, 'cam') : undefined,
-          studioMode:
-            item.studioMode === 'classic' || item.studioMode === 'advanced'
-              ? item.studioMode
-              : undefined,
-          advancedTargets:
-            item.advancedTargets && typeof item.advancedTargets === 'object'
-              ? item.advancedTargets
-              : undefined,
+          studioMode,
+          advancedTargets,
           createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
         };
       });

@@ -74,17 +74,15 @@ export default function SleepTimerSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 m-0 flex h-dvh w-screen flex-col overflow-hidden p-0"
+      className="sp-outer-frame fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden px-2 py-1.5"
       role="dialog"
       aria-modal="true"
       aria-label="Uyku Zamanlayıcısı"
     >
-      <div
-        className="sp-main-panel flex h-full w-full flex-col overflow-hidden rounded-none border-0"
-        style={{ border: 'none' }}
-      >
+      <div className="sp-main-panel flex h-full w-full flex-col overflow-hidden rounded-[24px]">
         <ModalHeader
           title="Uyku Zamanlayıcısı"
+          roundedTop
           onBack={onClose}
           helpOpen={helpOpen}
           onToggleHelp={() => setHelpOpen((prev) => !prev)}

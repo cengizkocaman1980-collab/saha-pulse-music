@@ -375,13 +375,10 @@ export default function AppearanceSection({
   const fineAdjustDisabled = advLocked;
 
   return (
-    <div className="relative m-0 flex h-dvh w-screen min-h-0 flex-col p-0">
-      {/* Full edge-to-edge phone screen canvas (zero outer card margins or border-radius) */}
-      <div className="glass-3d-console-outer flex h-full w-full min-h-0 flex-col rounded-none border-0 p-0">
-        <div
-          className="glass-3d-console-inner flex h-full w-full min-h-0 flex-col gap-1.5 rounded-none border-0 p-2 sm:gap-2 sm:p-2.5"
-          style={{ border: 'none' }}
-        >
+    <div className="relative flex h-full w-full min-h-0 flex-col">
+      {/* Sleek thin rounded outer frame horizontally, full 100dvh vertical height */}
+      <div className="glass-3d-console-outer flex h-full w-full min-h-0 flex-col rounded-[24px] p-[5px] sm:p-1.5">
+        <div className="glass-3d-console-inner flex h-full w-full min-h-0 flex-col gap-1.5 rounded-[20px] p-2 sm:gap-2 sm:p-2.5">
           {studioMode === 'classic' ? (
             <>
               {/* ================================================================

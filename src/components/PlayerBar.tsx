@@ -481,9 +481,9 @@ export default function PlayerBar(props: PlayerBarProps) {
         </div>
       </div>
 
-      {/* Full "Şimdi Çalıyor" Sheet — Edge-to-edge full phone screen (100vw x 100dvh) */}
+      {/* Full "Şimdi Çalıyor" Sheet — Full 100dvh vertical height with sleek rounded outer frame */}
       {open && (
-        <div className="sp-outer-frame fixed inset-0 z-50 m-0 flex h-dvh w-screen flex-col overflow-hidden p-0">
+        <div className="sp-outer-frame fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden">
           {/* Top header bar — Down arrow, Ev, Ayar, 3-dot buttons enlarged to match bottom EQ button (h-9 w-9) */}
           <header className="glass-3d-topbar flex flex-shrink-0 items-center justify-between gap-1.5 px-2.5 py-2">
             <button
@@ -575,12 +575,9 @@ export default function PlayerBar(props: PlayerBarProps) {
             </div>
           </header>
 
-          {/* Edge-to-edge full phone screen body (zero outer card gaps or border-radius) */}
-          <div className="flex min-h-0 flex-1 flex-col p-0">
-            <div
-              className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 p-2 sm:p-2.5"
-              style={{ border: 'none' }}
-            >
+          {/* Sleek rounded outer frame horizontally, full vertical height */}
+          <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-1">
+            <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] p-2 sm:p-2.5">
               {/* Enlarged "Müzik Player Ekranı" Dual Stage Box (tap or swipe Kapak <-> Sözler) */}
               <div
                 className="sp-stage-bezel relative mb-3 min-h-[190px] w-full flex-1 overflow-hidden"

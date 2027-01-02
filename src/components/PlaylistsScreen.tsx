@@ -89,12 +89,9 @@ export default function PlaylistsScreen({
         </div>
       </header>
 
-      {/* Edge-to-edge Main Panel */}
-      <div className="flex min-h-0 flex-1 flex-col p-0">
-        <div
-          className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0"
-          style={{ border: 'none' }}
-        >
+      {/* Sleek Rounded Main Panel inside Outer Frame */}
+      <div className="flex min-h-0 flex-1 flex-col px-2 pt-1 pb-0">
+        <div className="sp-main-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px]">
           <div className="flex-1 overflow-y-auto px-3 pb-[180px] pt-3">
             {showInput && (
               <div className="mb-3 flex gap-2">

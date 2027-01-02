@@ -253,11 +253,11 @@ export default function SettingsModal({
     }, 300);
   };
 
-  // Appearance console takes over the entire screen edge-to-edge with NO outer gaps
+  // Appearance console fills 100dvh vertically while keeping sleek thin rounded outer frame horizontally
   if (view === 'appearance') {
     return (
       <div
-        className="fixed inset-0 z-50 m-0 flex h-dvh w-screen flex-col overflow-hidden p-0"
+        className="sp-outer-frame fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden px-1.5 py-1"
         role="dialog"
         aria-modal="true"
         aria-label="Görünüm"
@@ -398,18 +398,16 @@ export default function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 m-0 flex h-dvh w-screen flex-col overflow-hidden p-0"
+      className="sp-outer-frame fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden px-2 py-1.5"
       role="dialog"
       aria-modal="true"
       aria-label={titleMap[view]}
     >
-      {/* Full edge-to-edge phone screen panel (zero outer padding or border-radius) */}
-      <div
-        className="sp-main-panel relative flex h-full w-full flex-col overflow-hidden rounded-none border-0"
-        style={{ border: 'none' }}
-      >
+      {/* Sleek rounded outer frame horizontally, full 100dvh vertical height */}
+      <div className="sp-main-panel relative flex h-full w-full flex-col overflow-hidden rounded-[24px]">
         <ModalHeader
           title={titleMap[view]}
+          roundedTop
           onBack={handleBack}
           helpOpen={helpOpen}
           onToggleHelp={() => setHelpOpen((prev) => !prev)}

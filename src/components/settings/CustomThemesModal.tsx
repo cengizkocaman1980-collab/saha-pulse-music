@@ -5,7 +5,7 @@ import type {
   ScreenThemeSelection,
   UploadedScreenThemeMeta,
 } from '../../lib/screenThemes';
-import { getHighResRgb, rgbToHex } from '../../lib/theme';
+import { getCustomThemeStudioMode, getHighResRgb, rgbToHex } from '../../lib/theme';
 import type { CustomTheme } from '../../lib/theme';
 import { resolveAdvancedTargetHex } from '../../lib/advancedStudio';
 import type { AdvancedChannelState, StudioMode } from '../../lib/advancedStudio';
@@ -97,6 +97,11 @@ export default function CustomThemesModal({
   }, [closing, onClose]);
 
   if (!open) return null;
+
+  const studioPalettes = customThemes.filter(
+    (item) => getCustomThemeStudioMode(item) === studioMode
+  );
+  const studioLabel = studioMode === 'advanced' ? 'Gelişmiş Stüdyo' : 'Klasik Stüdyo';
 
   const handleSavePalette = () => {
     const trimmed = name.trim();
@@ -466,9 +471,17 @@ export default function CustomThemesModal({
             </div>
           )}
 
-          {/* 3) Kayıtlı Renk Paletlerim — Stacked full-name list + "Ekle" (no ✓, no auto-close) */}
+          {/* 3) Kayıtlı Renk Paletlerim — Isolated per studioMode (Klasik vs Gelişmiş) */}
           {tab === 'palettes' && (
             <div className="flex flex-col gap-3">
+              <div
+                className="sp-inset-surface flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] font-extrabold"
+                style={{ color: 'var(--sp-surface-muted)' }}
+              >
+                <span>{studioLabel} Paletleri</span>
+                <span style={{ color: 'var(--sp-active)' }}>{studioPalettes.length} kayıt</span>
+              </div>
+
               <div className="flex items-center gap-2">
                 <input
                   ref={paletteInputRef}
@@ -476,7 +489,7 @@ export default function CustomThemesModal({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSavePalette()}
-                  placeholder="Yeni renk paleti adı..."
+                  placeholder={`${studioLabel} palet adı...`}
                   maxLength={36}
                   className="glass-3d-inset min-w-0 flex-1 rounded-2xl px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-[var(--sp-active)]"
                   style={{ color: '#f4f8ff' }}
@@ -497,20 +510,20 @@ export default function CustomThemesModal({
                 </button>
               </div>
 
-              {customThemes.length === 0 ? (
+              {studioPalettes.length === 0 ? (
                 <div
                   className="sp-inset-surface flex flex-col items-center gap-2 rounded-2xl px-4 py-8 text-center text-xs font-semibold"
                   style={{ color: 'var(--sp-surface-muted)' }}
                 >
                   <Palette size={22} className="opacity-70" />
                   <span>
-                    Henüz kayıtlı renk paleti yok. Yukarıdan isim verip mevcut
+                    {studioLabel} için henüz kayıtlı palet yok. Yukarıdan isim verip mevcut
                     tüp düzenini kaydedebilirsin.
                   </span>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2.5">
-                  {customThemes.map((item) => {
+                  {studioPalettes.map((item) => {
                     const isActive = activeThemeId === `custom:${item.id}`;
                     const adv = item.advancedTargets as
                       | Record<string, AdvancedChannelState>
