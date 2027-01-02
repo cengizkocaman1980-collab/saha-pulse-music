@@ -72,10 +72,10 @@ function FullscreenEnterIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-[17px] w-[17px]"
+      className="block h-[20px] w-[20px]"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.4"
+      strokeWidth="2.3"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -599,21 +599,19 @@ export default function PlayerBar(props: PlayerBarProps) {
                       {renderCoverStage(false)}
                     </button>
 
-                    {/* Fully visible square Fullscreen button pinned at top-left corner of cover stage */}
-                    <div className="absolute top-[10px] left-[10px] z-10">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          enterFullscreen();
-                        }}
-                        aria-label="Tam ekran"
-                        title="Tam ekran"
-                        className="glass-3d-btn flex h-9 w-9 items-center justify-center rounded-xl"
-                      >
-                        <FullscreenEnterIcon />
-                      </button>
-                    </div>
+                    {/* Plain transparent 4-corner fullscreen icon pinned cleanly at top-left (6px, 6px) */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        enterFullscreen();
+                      }}
+                      aria-label="Tam ekran"
+                      title="Tam ekran"
+                      className="absolute top-[6px] left-[6px] z-10 m-0 flex cursor-pointer appearance-none items-center justify-center border-0 bg-transparent p-0 text-white/95 shadow-none outline-none transition-transform active:scale-90"
+                    >
+                      <FullscreenEnterIcon />
+                    </button>
                   </>
                 ) : (
                   <div className="relative h-full w-full">
